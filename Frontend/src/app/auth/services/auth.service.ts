@@ -15,8 +15,11 @@ export class AuthService {
     'Content-Type': 'application/json'
   });
 
-  public login(user : User):Observable<UserRes>{
-    console.log(user)
-    return this.httpClient.post<UserRes>('http://localhost:5094/api/Usuarios/login', user, {headers: this.headers})
-  }
+  public login(user: User): Observable<UserRes> {
+  return this.httpClient.post<UserRes>(
+    'http://localhost:5094/api/Usuarios/login',
+    user,
+    { headers: this.headers }
+  );
+}
 }
