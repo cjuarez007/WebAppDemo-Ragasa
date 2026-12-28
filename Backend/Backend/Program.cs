@@ -1,7 +1,14 @@
 using Backend.Data;
+using Backend.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Servicio de protección de contraseñas
+builder.Services.AddScoped<
+    IPasswordHasher<Usuario>,
+    PasswordHasher<Usuario>>();
 
 // Configurar servicios
 builder.Services.AddControllers()
