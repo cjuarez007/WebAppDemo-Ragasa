@@ -1,5 +1,7 @@
 ﻿using Backend.Data;
+using Backend.Models;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Identity;
 
 // For more information on enabling Web API for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
 
@@ -9,12 +11,16 @@ namespace Backend.Controllers
     [ApiController]
     public class UsuariosController : ControllerBase
     {
-        private readonly DBC_usuarios _context;
+    private readonly DBC_usuarios _context;
+    private readonly IPasswordHasher<Usuario> _passwordHasher;
 
-        public UsuariosController(DBC_usuarios context)
-        {
-            _context = context;
-        }
+    public UsuariosController(
+        DBC_usuarios context,
+        IPasswordHasher<Usuario> passwordHasher)
+    {
+        _context = context;
+        _passwordHasher = passwordHasher;
+    }
 
         // GET: api/<UsuariosConreoller>
         [HttpGet]
@@ -31,41 +37,92 @@ namespace Backend.Controllers
         }
 
         // POST api/<UsuariosConreoller>
-        [HttpPost("login")]
-        public IActionResult Login([FromBody] LoginRequest model)
+[HttpPost("login")]
+public IActionResult Login([FromBody] LoginRequest model)
+{
+    // 1. Validar los datos recibidos
+    if (model.NominaID <= 0 ||
+        string.IsNullOrEmpty(model.Password))
+    {
+        return BadRequest("Datos incompletos");
+    }
+
+    // 2. Buscar al usuario por su nómina
+    var usuario = _context.Usuarios
+        .FirstOrDefault(u =>
+            u.NominaId == model.NominaID);
+
+    // 3. Verificar que exista y esté activo
+    if (usuario == null || !usuario.Activo)
+    {
+        return CredencialesInvalidas();
+    }
+
+    // 4. Migrar temporalmente las contraseñas anteriores
+    if (usuario.PasswordHash == null)
+    {
+        if (!string.Equals(
+            usuario.Password,
+            model.Password,
+            StringComparison.Ordinal))
         {
-            if (model.NominaID == 0 || string.IsNullOrEmpty(model.Password))
-            {
-                return BadRequest("Datos incompletos");
-            }
+            return CredencialesInvalidas();
+        }
 
-            var usuario = _context.Usuarios
-                .FirstOrDefault(u =>
-                    u.NominaId == model.NominaID &&
-                    u.Password == model.Password);
+        usuario.PasswordHash = _passwordHasher.HashPassword(
+            usuario,
+            model.Password);
 
-            if (usuario == null)
-            {
-                return Unauthorized(new
-                {
-                    success = false,
-                    message = "Usuario o contraseña incorrectos"
-                });
-            }
+        _context.SaveChanges();
+    }
+    else
+    {
+        // 5. Validar contraseña mediante hash
+        var resultado = _passwordHasher.VerifyHashedPassword(
+            usuario,
+            usuario.PasswordHash,
+            model.Password);
 
-            return Ok(new
+        if (resultado == PasswordVerificationResult.Failed)
+        {
+            return CredencialesInvalidas();
+        }
+
+        // Actualizar el hash cuando sea necesario
+        if (resultado ==
+            PasswordVerificationResult.SuccessRehashNeeded)
+        {
+            usuario.PasswordHash = _passwordHasher.HashPassword(
+                usuario,
+                model.Password);
+
+            _context.SaveChanges();
+        }
+    }
+
+    // 6. Devolver información del usuario
+    return Ok(new
+    {
+        success = true,
+        usuario = new
+        {
+            usuario.UsuarioId,
+            usuario.Nombres,
+            usuario.ApellidoPaterno,
+            usuario.ApellidoMaterno,
+            usuario.Puesto,
+            usuario.NominaId,
+            usuario.RolId
+        }
+    });
+}
+
+        private IActionResult CredencialesInvalidas()
+        {
+            return Unauthorized(new
             {
-                success = true,
-                usuario = new
-                {
-                    usuario.UsuarioId,
-                    usuario.Nombres,
-                    usuario.ApellidoPaterno,
-                    usuario.ApellidoMaterno,
-                    usuario.Puesto,
-                    usuario.NominaId,
-                    usuario.RolId
-                }
+                success = false,
+                message = "Usuario o contraseña incorrectos"
             });
         }
 
