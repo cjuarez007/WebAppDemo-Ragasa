@@ -4,6 +4,8 @@ import { PanelCargaComponent } from './pages/panel-carga/panel-carga.component';
 import { PanelIncrementosComponent } from './pages/panel-incrementos/panel-incrementos.component';
 import { LayoutComponent } from '../shared/layouts/layout/layout.component';
 
+import { roleGuard } from '../auth/guards/role.guard';
+
 const routes: Routes = [
   {
     path: '',
@@ -13,13 +15,15 @@ const routes: Routes = [
 
       { path: 'Panel-Incrementos', component: PanelIncrementosComponent },
 
-      // Vista previa temporal del panel administrativo
-      {
-        path: 'admin-preview',
-        canMatch: [() => isDevMode()],
-        loadChildren: () =>
-          import('../admin/admin.module').then(m => m.AdminModule)
-      },
+{
+  path: 'admin-preview',
+  canMatch: [() => isDevMode(), roleGuard],
+  data: {
+    roles: [1]
+  },
+  loadChildren: () =>
+    import('../admin/admin.module').then(m => m.AdminModule)
+},
 
       { path: '', redirectTo: 'Panel-Carga', pathMatch: 'full' }
     ]

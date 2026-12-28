@@ -1,25 +1,24 @@
-import { CanMatchFn, Router} from '@angular/router';
+import { CanMatchFn, Router } from '@angular/router';
 import { inject } from '@angular/core';
+import { catchError, map, of } from 'rxjs';
+import { AuthService } from '../services/auth.service';
 
-export const sessionActiveGuard: CanMatchFn = (route, segments) => {  
-  
-  // Sesion activa quiere decir que puede ver el contenido de las paginas
+export const sessionActiveGuard: CanMatchFn = () => {
 
-  const userStr = localStorage.getItem('user');
-  const router = inject(Router)
+  const authService = inject(AuthService);
+  const router = inject(Router);
 
-  if (userStr) {
-    const user = JSON.parse(userStr);
-  
-    if (user.success) {      
-      return true;
-    } else {
-      router.navigateByUrl('/auth')
-      return false;
-    }
-  } else {
-    router.navigateByUrl('/auth')
-    return false;
-  }
-  
+  return authService.me().pipe(
+
+    map(res => {
+      return res.success
+        ? true
+        : router.createUrlTree(['/auth/login']);
+    }),
+
+    catchError(() => {
+      return of(router.createUrlTree(['/auth/login']));
+    })
+
+  );
 };

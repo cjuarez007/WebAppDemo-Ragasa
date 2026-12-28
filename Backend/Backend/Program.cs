@@ -1,7 +1,12 @@
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Backend.Data;
 using Backend.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
+
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -9,6 +14,98 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddScoped<
     IPasswordHasher<Usuario>,
     PasswordHasher<Usuario>>();
+
+    // Configurar autenticación mediante cookies
+builder.Services
+    .AddAuthentication(
+        CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.Cookie.Name = "__Host-Ragasa.Session";
+        options.Cookie.Path = "/";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+        options.Cookie.SameSite = SameSiteMode.Strict;
+
+        options.ExpireTimeSpan = TimeSpan.FromMinutes(30);
+        options.SlidingExpiration = false;
+
+        options.Events.OnRedirectToLogin = context =>
+        {
+            context.Response.StatusCode = 401;
+            return Task.CompletedTask;
+        };
+
+        options.Events.OnRedirectToAccessDenied = context =>
+        {
+            context.Response.StatusCode = 403;
+            return Task.CompletedTask;
+        };
+
+        // Validar que la cuenta y sus permisos sigan vigentes
+options.Events.OnValidatePrincipal = async context =>
+{
+    var identificador = context.Principal?
+        .FindFirstValue(ClaimTypes.NameIdentifier);
+
+    if (!int.TryParse(identificador, out int usuarioId))
+    {
+        context.RejectPrincipal();
+
+        await context.HttpContext.SignOutAsync(
+            CookieAuthenticationDefaults.AuthenticationScheme);
+
+        return;
+    }
+
+    var db = context.HttpContext.RequestServices
+        .GetRequiredService<DBC_usuarios>();
+
+    var usuario = await db.Usuarios
+        .AsNoTracking()
+        .Where(u => u.UsuarioId == usuarioId)
+        .Select(u => new
+        {
+            u.Activo,
+            u.RolId
+        })
+        .FirstOrDefaultAsync();
+
+    // Obtener el rol vigente en la base de datos
+    string rolActual = usuario?.RolId switch
+    {
+        1 => "Administrador",
+        2 => "Director",
+        3 => "Gerente",
+        _ => string.Empty
+    };
+
+    // Invalidar la sesión si la cuenta o el rol cambiaron
+    if (usuario == null ||
+        !usuario.Activo ||
+        string.IsNullOrEmpty(rolActual) ||
+        context.Principal?.IsInRole(rolActual) != true)
+    {
+        context.RejectPrincipal();
+
+        await context.HttpContext.SignOutAsync(
+            CookieAuthenticationDefaults.AuthenticationScheme);
+    }
+};
+    });
+
+builder.Services.AddAuthorization();
+// Protección contra solicitudes falsificadas
+builder.Services.AddAntiforgery(options =>
+{
+    options.HeaderName = "X-XSRF-TOKEN";
+
+    options.Cookie.Name = "__Host-Ragasa.Antiforgery";
+    options.Cookie.Path = "/";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+});
 
 // Configurar servicios
 builder.Services.AddControllers()
@@ -72,6 +169,7 @@ if (!app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 }
 
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
