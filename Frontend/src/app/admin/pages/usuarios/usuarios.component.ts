@@ -1,12 +1,17 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, OnInit } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
+import { finalize } from 'rxjs';
+
+import { UsuariosService } from '../../services/usuarios.service';
 
 interface UsuarioVista {
+  usuarioId: number;
   nomina: number;
   nombre: string;
   puesto: string;
   rol: string;
   activo: boolean;
+  requiereCambioPassword: boolean;
 }
 
 @Component({
@@ -14,9 +19,13 @@ interface UsuarioVista {
   templateUrl: './usuarios.component.html',
   styleUrl: './usuarios.component.css'
 })
-export class UsuariosComponent {
+export class UsuariosComponent implements OnInit {
 
   private fb = inject(FormBuilder);
+  private usuariosService = inject(UsuariosService);
+
+cargandoUsuarios: boolean = false;
+errorCarga: string = '';
 
 mostrarFormulario: boolean = false;
 errorRegistro: string = '';
@@ -69,36 +78,98 @@ formRegistro = this.fb.nonNullable.group({
   busqueda: string = '';
   filtroRol: string = '';
 
-  usuarios: UsuarioVista[] = [
-    {
-      nomina: 99000101,
-      nombre: 'Usuario de prueba A',
-      puesto: 'Administrador',
-      rol: 'Administrador',
-      activo: true
-    },
-    {
-      nomina: 99000102,
-      nombre: 'Usuario de prueba B',
-      puesto: 'Administrador',
-      rol: 'Administrador',
-      activo: true
-    },
-    {
-      nomina: 99000103,
-      nombre: 'Usuario de prueba C',
-      puesto: 'Director',
-      rol: 'Director',
-      activo: true
-    },
-    {
-      nomina: 99000104,
-      nombre: 'Usuario de prueba D',
-      puesto: 'Director',
-      rol: 'Director',
-      activo: true
-    }
-  ];
+usuarios: UsuarioVista[] = [];
+
+ngOnInit(): void {
+  this.cargarUsuarios();
+}
+
+private obtenerNombreRol(rolId: number): string {
+
+  switch (rolId) {
+
+    case 1:
+      return 'Administrador';
+
+    case 2:
+      return 'Director';
+
+    case 3:
+      return 'Gerente';
+
+    default:
+      return 'Rol no reconocido';
+
+  }
+
+}
+
+public cargarUsuarios(): void {
+
+  this.cargandoUsuarios = true;
+  this.errorCarga = '';
+
+  this.usuariosService.obtenerUsuarios()
+    .pipe(
+      finalize(() => {
+        this.cargandoUsuarios = false;
+      })
+    )
+    .subscribe({
+
+      next: (res) => {
+
+        this.usuarios = res.map(usuario => ({
+
+          usuarioId: usuario.UsuarioId,
+
+          nomina: usuario.NominaId,
+
+          nombre: [
+            usuario.Nombres,
+            usuario.ApellidoPaterno,
+            usuario.ApellidoMaterno
+          ].filter(Boolean).join(' '),
+
+          puesto: usuario.Puesto ?? 'Sin especificar',
+
+          rol: this.obtenerNombreRol(usuario.RolId),
+
+          activo: usuario.Activo,
+
+          requiereCambioPassword:
+            usuario.RequiereCambioPassword
+
+        }));
+
+      },
+
+      error: (err) => {
+
+        this.usuarios = [];
+
+        if (err.status === 401) {
+
+          this.errorCarga =
+            'No existe una sesión válida.';
+
+        } else if (err.status === 403) {
+
+          this.errorCarga =
+            'No tienes permisos vigentes o debes actualizar tu contraseña.';
+
+        } else {
+
+          this.errorCarga =
+            'No fue posible consultar los usuarios.';
+
+        }
+
+      }
+
+    });
+
+}
 
   contarRol(rol: string): number {
     return this.usuarios.filter(u => u.rol === rol).length;
@@ -175,29 +246,8 @@ registrarUsuario(): void {
 
   }
 
-  // Registro temporal, únicamente para la vista previa.
-  this.usuarios.push({
-
-    nomina: nomina,
-
-    nombre: [
-      datos.nombres.trim(),
-      datos.apellidoPaterno.trim(),
-      datos.apellidoMaterno.trim()
-    ].filter(Boolean).join(' '),
-
-    puesto: datos.puesto.trim(),
-
-    rol: datos.rol,
-
-    activo: datos.activo
-
-  });
-
-  this.mensajeRegistro =
-    'Usuario agregado correctamente a la vista previa.';
-
-  this.cerrarFormulario();
+this.errorRegistro =
+  'El registro de usuarios todavía no está habilitado.';
 
 }
 }

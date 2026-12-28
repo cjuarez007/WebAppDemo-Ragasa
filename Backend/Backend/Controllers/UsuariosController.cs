@@ -9,6 +9,9 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 
 using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.EntityFrameworkCore;
+
+using Backend.Security;
 // For more information on enabling Web API for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
 
 namespace Backend.Controllers
@@ -122,6 +125,11 @@ if (string.IsNullOrEmpty(rol))
     }
 
     // Establecer la identidad del usuario
+if (string.IsNullOrEmpty(usuario.PasswordHash))
+{
+    return CredencialesInvalidas();
+}
+
 var claims = new List<Claim>
 {
     new Claim(
@@ -130,7 +138,11 @@ var claims = new List<Claim>
 
     new Claim(
         ClaimTypes.Role,
-        rol)
+        rol),
+
+    new Claim(
+        VersionSesion.NombreClaim,
+        VersionSesion.DesdeHash(usuario.PasswordHash))
 };
 
 var identidad = new ClaimsIdentity(
@@ -160,7 +172,8 @@ await HttpContext.SignInAsync(
             usuario.ApellidoMaterno,
             usuario.Puesto,
             usuario.NominaId,
-            usuario.RolId
+            usuario.RolId,
+            usuario.RequiereCambioPassword
         }
     });
 }
@@ -231,6 +244,119 @@ public async Task<IActionResult> Logout()
     });
 }
 
+[Authorize]
+[ValidateAntiForgeryToken]
+[HttpPost("cambiar-password")]
+public async Task<IActionResult> CambiarPassword(
+    [FromBody] CambiarPasswordRequest model)
+{
+    var identificador = User.FindFirstValue(
+        ClaimTypes.NameIdentifier);
+
+    if (!int.TryParse(identificador, out int usuarioId))
+    {
+        return Unauthorized();
+    }
+
+    // Validar los datos recibidos
+    if (string.IsNullOrEmpty(model.PasswordActual) ||
+        string.IsNullOrWhiteSpace(model.NuevaPassword))
+    {
+        return BadRequest(new
+        {
+            message = "Completa los campos obligatorios."
+        });
+    }
+
+    if (model.NuevaPassword.Length < 15 ||
+        model.NuevaPassword.Length > 128)
+    {
+        return BadRequest(new
+        {
+            message = "La nueva contraseña debe tener entre 15 y 128 caracteres."
+        });
+    }
+
+    if (model.NuevaPassword != model.ConfirmarPassword)
+    {
+        return BadRequest(new
+        {
+            message = "Las contraseñas no coinciden."
+        });
+    }
+
+    // Consultar al usuario autenticado
+    var usuario = await _context.Usuarios
+        .AsNoTracking()
+        .FirstOrDefaultAsync(u =>
+            u.UsuarioId == usuarioId && u.Activo);
+
+    if (usuario == null || usuario.PasswordHash == null)
+    {
+        return Unauthorized();
+    }
+
+    // Verificar la contraseña actual
+    var resultado = _passwordHasher.VerifyHashedPassword(
+        usuario,
+        usuario.PasswordHash,
+        model.PasswordActual);
+
+    if (resultado == PasswordVerificationResult.Failed)
+    {
+        return BadRequest(new
+        {
+            message = "La contraseña actual es incorrecta."
+        });
+    }
+
+    if (model.PasswordActual == model.NuevaPassword)
+    {
+        return BadRequest(new
+        {
+            message = "La nueva contraseña debe ser diferente de la actual."
+        });
+    }
+
+    // Generar un nuevo hash
+    var hashAnterior = usuario.PasswordHash;
+
+    var nuevoHash = _passwordHasher.HashPassword(
+        usuario,
+        model.NuevaPassword);
+
+    // Actualizar únicamente si la cuenta no cambió
+    // durante la operación
+    var filasActualizadas = await _context.Usuarios
+        .Where(u =>
+            u.UsuarioId == usuarioId &&
+            u.Activo &&
+            u.RolId == usuario.RolId &&
+            u.PasswordHash == hashAnterior)
+        .ExecuteUpdateAsync(setters => setters
+            .SetProperty(u => u.PasswordHash, nuevoHash)
+            .SetProperty(u => u.Password, (string?)null)
+            .SetProperty(u => u.RequiereCambioPassword, false));
+
+    if (filasActualizadas != 1)
+    {
+        return Conflict(new
+        {
+            message = "La cuenta fue modificada. Inténtalo nuevamente."
+        });
+    }
+
+    // Cerrar la sesión actual
+    await HttpContext.SignOutAsync(
+        CookieAuthenticationDefaults.AuthenticationScheme);
+
+    return Ok(new
+    {
+        success = true,
+        message = "Contraseña actualizada correctamente."
+    });
+}
+
         private IActionResult CredencialesInvalidas()
         {
             return Unauthorized(new
@@ -275,5 +401,14 @@ public async Task<IActionResult> Logout()
 
         public string Password { get; set; } = string.Empty;
     }
+
+    public class CambiarPasswordRequest
+{
+    public string PasswordActual { get; set; } = string.Empty;
+
+    public string NuevaPassword { get; set; } = string.Empty;
+
+    public string ConfirmarPassword { get; set; } = string.Empty;
+}
 
 }

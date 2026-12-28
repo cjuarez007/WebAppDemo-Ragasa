@@ -42,6 +42,38 @@ export class AuthService {
     );
   }
 
+  public cambiarPassword(
+  passwordActual: string,
+  nuevaPassword: string,
+  confirmarPassword: string
+): Observable<{ success: boolean; message: string }> {
+
+  return this.obtenerCsrf().pipe(
+
+    switchMap(token =>
+      this.httpClient.post<{
+        success: boolean;
+        message: string;
+      }>(
+        `${this.api}/cambiar-password`,
+        {
+          PasswordActual: passwordActual,
+          NuevaPassword: nuevaPassword,
+          ConfirmarPassword: confirmarPassword
+        },
+        {
+          withCredentials: true,
+          headers: {
+            'X-XSRF-TOKEN': token
+          }
+        }
+      )
+    )
+
+  );
+
+}
+
   // Consultar la sesión actual
   public me(): Observable<UserRes> {
     return this.httpClient.get<UserRes>(

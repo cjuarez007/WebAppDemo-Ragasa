@@ -6,10 +6,16 @@
       <p>Gestión de cuentas, roles y permisos del sistema.</p>
     </div>
 
-    <button class="btn-primary"
-        (click)="abrirFormulario()">
-        + Nuevo usuario
-    </button>
+<button
+  type="button"
+  class="btn-primary"
+  (click)="abrirFormulario()"
+  title="Registro de usuarios pendiente de habilitar"
+  disabled>
+
+  + Nuevo usuario
+
+</button>
   </header>
 
     <div *ngIf="mensajeRegistro"
@@ -18,7 +24,8 @@
         {{ mensajeRegistro }}
     </div>
 
-  <div class="stats-grid">
+  <div class="stats-grid"
+  *ngIf="!cargandoUsuarios && !errorCarga">
 
     <div class="stat-card">
       <span>Total de usuarios</span>
@@ -70,7 +77,38 @@
       </div>
     </div>
 
-    <div class="table-container">
+    <!-- Estado de carga -->
+<div
+  *ngIf="cargandoUsuarios"
+  class="empty-state"
+  role="status">
+
+  <i class="pi pi-spin pi-spinner"></i>
+  Consultando usuarios registrados...
+
+</div>
+
+<!-- Error de consulta -->
+<div
+  *ngIf="errorCarga"
+  class="error-message"
+  role="alert">
+
+  {{ errorCarga }}
+
+  <button
+    type="button"
+    class="btn-secondary"
+    (click)="cargarUsuarios()">
+
+    Reintentar
+
+  </button>
+
+</div>
+
+    <div class="table-container"
+  *ngIf="!cargandoUsuarios && !errorCarga">
 
       <table>
 
@@ -116,11 +154,17 @@
 
           </tr>
 
-          <tr *ngIf="usuariosFiltrados.length === 0">
-            <td colspan="6" class="empty-state">
-              No se encontraron usuarios.
-            </td>
-          </tr>
+<tr *ngIf="usuariosFiltrados.length === 0">
+
+  <td colspan="6" class="empty-state">
+
+    {{ usuarios.length === 0
+      ? 'No hay usuarios registrados.'
+      : 'No se encontraron usuarios que coincidan con los filtros.' }}
+
+  </td>
+
+</tr>
 
         </tbody>
 
@@ -128,10 +172,13 @@
 
     </div>
 
-    <div class="panel-footer">
-      Mostrando {{ usuariosFiltrados.length }}
-      de {{ usuarios.length }} usuarios de prueba.
-    </div>
+<div class="panel-footer"
+  *ngIf="!cargandoUsuarios && !errorCarga">
+
+  Mostrando {{ usuariosFiltrados.length }}
+  de {{ usuarios.length }} usuarios registrados.
+
+</div>
 
   </section>
 
@@ -255,30 +302,35 @@
     </div>
 
     <div *ngIf="errorRegistro"
-      class="error-message"
-      role="alert">
+  class="error-message"
+  role="alert">
 
-      {{ errorRegistro }}
+  {{ errorRegistro }}
 
-    </div>
+</div>
 
-    <div class="form-actions">
+<div class="form-actions">
 
-      <button
-        type="button"
-        class="btn-secondary"
-        (click)="cerrarFormulario()">
+  <button
+    type="button"
+    class="btn-secondary"
+    (click)="cerrarFormulario()">
 
-        Cancelar
+    Cancelar
 
-      </button>
+  </button>
 
-      <button type="submit" class="btn-primary">
-        Registrar usuario
-      </button>
+  <button
+    type="submit"
+    class="btn-primary"
+    disabled>
 
-    </div>
+    Registrar usuario
 
-  </form>
+  </button>
+
+</div>
+
+</form>
 
 </p-dialog>

@@ -3,7 +3,7 @@ import { inject } from '@angular/core';
 import { catchError, map, of } from 'rxjs';
 import { AuthService } from '../services/auth.service';
 
-export const sessionActiveGuard: CanMatchFn = () => {
+export const sessionActiveGuard: CanMatchFn = (route) => {
 
   const authService = inject(AuthService);
   const router = inject(Router);
@@ -11,14 +11,25 @@ export const sessionActiveGuard: CanMatchFn = () => {
   return authService.me().pipe(
 
     map(res => {
-      return res.success
-        ? true
-        : router.createUrlTree(['/auth/login']);
+
+      if (!res.success || !res.usuario) {
+        return router.createUrlTree(['/auth/login']);
+      }
+
+      if (
+        route.path === 'main' &&
+        res.usuario.RequiereCambioPassword !== false
+      ) {
+        return router.createUrlTree(['/cambiar-password']);
+      }
+
+      return true;
+
     }),
 
-    catchError(() => {
-      return of(router.createUrlTree(['/auth/login']));
-    })
+    catchError(() =>
+      of(router.createUrlTree(['/auth/login']))
+    )
 
   );
 };

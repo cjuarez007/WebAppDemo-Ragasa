@@ -6,7 +6,8 @@ using Microsoft.AspNetCore.Identity;
 
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.Cookies;
+
+using Backend.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -67,11 +68,12 @@ options.Events.OnValidatePrincipal = async context =>
         .Select(u => new
         {
             u.Activo,
-            u.RolId
+            u.RolId,
+            u.PasswordHash
         })
         .FirstOrDefaultAsync();
 
-    // Obtener el rol vigente en la base de datos
+    // Obtener el rol vigente
     string rolActual = usuario?.RolId switch
     {
         1 => "Administrador",
@@ -80,11 +82,22 @@ options.Events.OnValidatePrincipal = async context =>
         _ => string.Empty
     };
 
-    // Invalidar la sesión si la cuenta o el rol cambiaron
+    // Validar la versión de la sesión
+    bool versionValida =
+        usuario != null &&
+        !string.IsNullOrEmpty(usuario.PasswordHash) &&
+        string.Equals(
+            context.Principal?.FindFirstValue(
+                VersionSesion.NombreClaim),
+            VersionSesion.DesdeHash(usuario.PasswordHash),
+            StringComparison.Ordinal);
+
+    // Invalidar la sesión cuando corresponda
     if (usuario == null ||
         !usuario.Activo ||
         string.IsNullOrEmpty(rolActual) ||
-        context.Principal?.IsInRole(rolActual) != true)
+        context.Principal?.IsInRole(rolActual) != true ||
+        !versionValida)
     {
         context.RejectPrincipal();
 
