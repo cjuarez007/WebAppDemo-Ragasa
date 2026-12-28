@@ -6,11 +6,17 @@
       <p>Gestión de cuentas, roles y permisos del sistema.</p>
     </div>
 
-    <button class="btn-primary" disabled
-      title="Disponible cuando se implemente el registro">
-      + Nuevo usuario
+    <button class="btn-primary"
+        (click)="abrirFormulario()">
+        + Nuevo usuario
     </button>
   </header>
+
+    <div *ngIf="mensajeRegistro"
+        class="success-message"
+        role="status">
+        {{ mensajeRegistro }}
+    </div>
 
   <div class="stats-grid">
 
@@ -130,3 +136,149 @@
   </section>
 
 </div>
+
+<p-dialog
+  header="Registrar nuevo usuario"
+  [(visible)]="mostrarFormulario"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [style]="{ width: '650px' }"
+  [breakpoints]="{ '700px': '95vw' }"
+  (onHide)="cerrarFormulario()">
+
+  <form
+    [formGroup]="formRegistro"
+    (ngSubmit)="registrarUsuario()">
+
+    <div class="form-grid">
+
+      <div class="form-field">
+        <label for="nomina">Número de nómina *</label>
+        <input id="nomina"
+          type="text"
+          inputmode="numeric"
+          formControlName="nomina">
+      </div>
+
+      <div class="form-field">
+        <label for="rol">Rol *</label>
+
+        <select id="rol" formControlName="rol">
+          <option value="">Seleccionar rol</option>
+          <option value="Administrador">Administrador</option>
+          <option value="Director">Director</option>
+          <option value="Gerente">Gerente</option>
+        </select>
+
+      </div>
+
+      <div class="form-field full-width">
+        <label for="nombres">Nombre(s) *</label>
+        <input id="nombres"
+          type="text"
+          formControlName="nombres">
+      </div>
+
+      <div class="form-field">
+        <label for="apellidoPaterno">
+          Apellido paterno *
+        </label>
+
+        <input id="apellidoPaterno"
+          type="text"
+          formControlName="apellidoPaterno">
+      </div>
+
+      <div class="form-field">
+        <label for="apellidoMaterno">
+          Apellido materno
+        </label>
+
+        <input id="apellidoMaterno"
+          type="text"
+          formControlName="apellidoMaterno">
+      </div>
+
+      <div class="form-field full-width">
+        <label for="puesto">Puesto</label>
+        <input id="puesto"
+          type="text"
+          formControlName="puesto">
+      </div>
+
+      <div class="form-field">
+        <label for="password">
+          Contraseña temporal *
+        </label>
+
+        <input id="password"
+          type="password"
+          autocomplete="new-password"
+          formControlName="password">
+      </div>
+
+      <div class="form-field">
+        <label for="confirmarPassword">
+          Confirmar contraseña *
+        </label>
+
+        <input id="confirmarPassword"
+          type="password"
+          autocomplete="new-password"
+          formControlName="confirmarPassword">
+      </div>
+
+      <div class="password-info full-width">
+
+        La contraseña debe tener al menos 8 caracteres,
+        una mayúscula, una minúscula, un número y
+        un carácter especial permitido, sin espacios.
+
+      </div>
+
+      <label class="checkbox-field full-width">
+        <input type="checkbox" formControlName="activo">
+        Usuario activo
+      </label>
+
+      <label class="checkbox-field full-width">
+
+        <input
+          type="checkbox"
+          formControlName="requiereCambioPassword">
+
+        Solicitar cambio de contraseña al iniciar sesión
+
+      </label>
+
+    </div>
+
+    <div *ngIf="errorRegistro"
+      class="error-message"
+      role="alert">
+
+      {{ errorRegistro }}
+
+    </div>
+
+    <div class="form-actions">
+
+      <button
+        type="button"
+        class="btn-secondary"
+        (click)="cerrarFormulario()">
+
+        Cancelar
+
+      </button>
+
+      <button type="submit" class="btn-primary">
+        Registrar usuario
+      </button>
+
+    </div>
+
+  </form>
+
+</p-dialog>

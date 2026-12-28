@@ -1,6 +1,7 @@
 import { NgModule } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
+import { FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { DialogModule } from 'primeng/dialog';
 
 import { AdminRoutingModule } from './admin-routing.module';
 import { UsuariosComponent } from './pages/usuarios/usuarios.component';
@@ -12,6 +13,8 @@ import { UsuariosComponent } from './pages/usuarios/usuarios.component';
   imports: [
     CommonModule,
     FormsModule,
+    ReactiveFormsModule,
+    DialogModule,
     AdminRoutingModule
   ]
 })
