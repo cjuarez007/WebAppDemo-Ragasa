@@ -1,4 +1,4 @@
-import { Component, OnInit, inject} from '@angular/core';
+import { Component, OnInit, inject, isDevMode } from '@angular/core';
 import { Router } from '@angular/router';
 import { MenuItem } from 'primeng/api';
 import { MenubarModule } from 'primeng/menubar';
@@ -50,5 +50,14 @@ export class MenuComponent implements OnInit {
                 command: () => this.logout()
             },
         ]
+
+        // Acceso temporal al panel de prueba
+if (isDevMode()) {
+    this.items?.splice(2, 0, {
+        label: 'Administración (Vista previa)',
+        icon: 'pi pi-users',
+        routerLink: ['/main/admin-preview/usuarios']
+    });
+}
     }
 }

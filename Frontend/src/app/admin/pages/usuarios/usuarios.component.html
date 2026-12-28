@@ -1,0 +1,132 @@
+<div class="admin-container">
+
+  <header class="admin-header">
+    <div>
+      <h1>Administración de usuarios</h1>
+      <p>Gestión de cuentas, roles y permisos del sistema.</p>
+    </div>
+
+    <button class="btn-primary" disabled
+      title="Disponible cuando se implemente el registro">
+      + Nuevo usuario
+    </button>
+  </header>
+
+  <div class="stats-grid">
+
+    <div class="stat-card">
+      <span>Total de usuarios</span>
+      <h2>{{ usuarios.length }}</h2>
+    </div>
+
+    <div class="stat-card">
+      <span>Administradores</span>
+      <h2>{{ contarRol('Administrador') }}</h2>
+    </div>
+
+    <div class="stat-card">
+      <span>Directores</span>
+      <h2>{{ contarRol('Director') }}</h2>
+    </div>
+
+    <div class="stat-card">
+      <span>Gerentes</span>
+      <h2>{{ contarRol('Gerente') }}</h2>
+    </div>
+
+  </div>
+
+  <section class="usuarios-panel">
+
+    <div class="panel-header">
+      <h2>Usuarios registrados</h2>
+
+      <div class="filtros">
+
+        <input
+          type="search"
+          placeholder="Buscar por nombre o nómina"
+          aria-label="Buscar usuario"
+          [(ngModel)]="busqueda">
+
+        <select [(ngModel)]="filtroRol"
+          aria-label="Filtrar por rol">
+
+          <option value="">Todos los roles</option>
+          <option value="Administrador">
+            Administrador
+          </option>
+          <option value="Director">Director</option>
+          <option value="Gerente">Gerente</option>
+
+        </select>
+
+      </div>
+    </div>
+
+    <div class="table-container">
+
+      <table>
+
+        <thead>
+          <tr>
+            <th>Nómina</th>
+            <th>Nombre</th>
+            <th>Puesto</th>
+            <th>Rol</th>
+            <th>Estado</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+
+        <tbody>
+
+          <tr *ngFor="let usuario of usuariosFiltrados">
+
+            <td>{{ usuario.nomina }}</td>
+            <td>{{ usuario.nombre }}</td>
+            <td>{{ usuario.puesto }}</td>
+
+            <td>
+              <span class="role-badge">
+                {{ usuario.rol }}
+              </span>
+            </td>
+
+            <td>
+              <span
+                class="status-badge"
+                [class.inactive]="!usuario.activo">
+
+                {{ usuario.activo ? 'Activo' : 'Inactivo' }}
+
+              </span>
+            </td>
+
+            <td class="actions">
+              <button disabled>Editar</button>
+              <button disabled>Restablecer</button>
+            </td>
+
+          </tr>
+
+          <tr *ngIf="usuariosFiltrados.length === 0">
+            <td colspan="6" class="empty-state">
+              No se encontraron usuarios.
+            </td>
+          </tr>
+
+        </tbody>
+
+      </table>
+
+    </div>
+
+    <div class="panel-footer">
+      Mostrando {{ usuariosFiltrados.length }}
+      de {{ usuarios.length }} usuarios de prueba.
+    </div>
+
+  </section>
+
+</div>
