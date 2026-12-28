@@ -15,10 +15,15 @@ export class LoginComponent {
   private svAuth = inject(AuthService);  
   private  router = inject(Router)
 
-  public formLogin: FormGroup= this.formBuilder.group({
-    userID: ['', [Validators.required, Validators.email]],
-    password: ['', [Validators.required, Validators.minLength(6)]]
-  });
+  public formLogin: FormGroup = this.formBuilder.group({
+  userID: ['', [
+    Validators.required,
+    Validators.pattern(/^[0-9]+$/),
+    Validators.min(1),
+    Validators.max(2147483647)
+  ]],
+  password: ['', [Validators.required]]
+});
 
   public saveUserLocalStorage(res : UserRes):void 
   {     
@@ -34,8 +39,12 @@ export class LoginComponent {
     } 
   
   public login(){
-    console.log(`userID ${this.formLogin.get("userID")?.value} pass ${this.formLogin.get("password")?.value}`)    
-    
+
+    if (this.formLogin.invalid) {
+    this.formLogin.markAllAsTouched();
+    alert('Ingresa una nómina válida y tu contraseña.');
+    return;
+  }
     let user: User = {
       NominaID: Number(this.formLogin.get("userID")?.value),
       Password: this.formLogin.get("password")?.value
@@ -45,8 +54,6 @@ export class LoginComponent {
       next: (res: UserRes) => {
   
         this.saveUserLocalStorage(res)
-  
-        console.log('Login correcto', res);
   
         // Redirigir
         this.router.navigate(['/main']);
