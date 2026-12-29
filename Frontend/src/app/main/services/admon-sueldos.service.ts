@@ -15,6 +15,6 @@ export class AdmonSueldosService {
   });
 
   public addAdmonSueldos(payload: AdmonSueldo[]): Observable<any> {
-    return this.http.post('http://localhost:5094/api/Admon_Sueldos', payload, {headers:this.headers});
+    return this.http.post('/api/Admon_Sueldos', payload, {headers:this.headers});
   }
 }

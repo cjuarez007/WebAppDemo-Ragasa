@@ -20,4 +20,10 @@ public partial class Usuario
     public int NominaId { get; set; }
 
     public int RolId { get; set; }
+
+    public string? PasswordHash { get; set; }
+
+    public bool Activo { get; set; } = true;
+
+    public bool RequiereCambioPassword { get; set; } = true;
 }

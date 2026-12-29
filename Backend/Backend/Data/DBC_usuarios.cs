@@ -53,6 +53,17 @@ public partial class DBC_usuarios : DbContext
                 .IsUnicode(false)
                 .HasColumnName("puesto");
             entity.Property(e => e.RolId).HasColumnName("rol_id");
+
+            entity.Property(e => e.PasswordHash)
+                .HasMaxLength(255)
+                .IsUnicode(false)
+                .HasColumnName("password_hash");
+
+            entity.Property(e => e.Activo)
+                .HasColumnName("activo");
+
+            entity.Property(e => e.RequiereCambioPassword)
+                .HasColumnName("requiere_cambio_password");
         });
 
         OnModelCreatingPartial(modelBuilder);

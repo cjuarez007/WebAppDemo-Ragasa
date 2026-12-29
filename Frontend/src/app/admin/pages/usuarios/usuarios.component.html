@@ -1,0 +1,484 @@
+<div class="admin-container">
+
+  <header class="admin-header">
+    <div>
+      <h1>Administración de usuarios</h1>
+      <p>Gestión de cuentas, roles y permisos del sistema.</p>
+    </div>
+
+<button
+  type="button"
+  class="btn-primary"
+  (click)="abrirFormulario()"
+  [disabled]="cargandoUsuarios || !!errorCarga">
+
+  + Nuevo usuario
+
+</button>
+  </header>
+
+    <div *ngIf="mensajeRegistro"
+        class="success-message"
+        role="status">
+        {{ mensajeRegistro }}
+    </div>
+
+  <div class="stats-grid"
+  *ngIf="!cargandoUsuarios && !errorCarga">
+
+    <div class="stat-card">
+      <span>Total de usuarios</span>
+      <h2>{{ usuarios.length }}</h2>
+    </div>
+
+    <div class="stat-card">
+      <span>Administradores</span>
+      <h2>{{ contarRol('Administrador') }}</h2>
+    </div>
+
+    <div class="stat-card">
+      <span>Directores</span>
+      <h2>{{ contarRol('Director') }}</h2>
+    </div>
+
+    <div class="stat-card">
+      <span>Gerentes</span>
+      <h2>{{ contarRol('Gerente') }}</h2>
+    </div>
+
+  </div>
+
+  <section class="usuarios-panel">
+
+    <div class="panel-header">
+      <h2>Usuarios registrados</h2>
+
+      <div class="filtros">
+
+        <input
+          type="search"
+          placeholder="Buscar por nombre o nómina"
+          aria-label="Buscar usuario"
+          [(ngModel)]="busqueda">
+
+        <select [(ngModel)]="filtroRol"
+          aria-label="Filtrar por rol">
+
+          <option value="">Todos los roles</option>
+          <option value="Administrador">
+            Administrador
+          </option>
+          <option value="Director">Director</option>
+          <option value="Gerente">Gerente</option>
+
+        </select>
+
+      </div>
+    </div>
+
+    <!-- Estado de carga -->
+<div
+  *ngIf="cargandoUsuarios"
+  class="empty-state"
+  role="status">
+
+  <i class="pi pi-spin pi-spinner"></i>
+  Consultando usuarios registrados...
+
+</div>
+
+<!-- Error de consulta -->
+<div
+  *ngIf="errorCarga"
+  class="error-message"
+  role="alert">
+
+  {{ errorCarga }}
+
+  <button
+    type="button"
+    class="btn-secondary"
+    (click)="cargarUsuarios()">
+
+    Reintentar
+
+  </button>
+
+</div>
+
+    <div class="table-container"
+  *ngIf="!cargandoUsuarios && !errorCarga">
+
+      <table>
+
+        <thead>
+          <tr>
+            <th>Nómina</th>
+            <th>Nombre</th>
+            <th>Puesto</th>
+            <th>Rol</th>
+            <th>Estado</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+
+        <tbody>
+
+          <tr *ngFor="let usuario of usuariosFiltrados">
+
+            <td>{{ usuario.nomina }}</td>
+            <td>{{ usuario.nombre }}</td>
+            <td>{{ usuario.puesto }}</td>
+
+            <td>
+              <span class="role-badge">
+                {{ usuario.rol }}
+              </span>
+            </td>
+
+            <td>
+              <span
+                class="status-badge"
+                [class.inactive]="!usuario.activo">
+
+                {{ usuario.activo ? 'Activo' : 'Inactivo' }}
+
+              </span>
+            </td>
+
+            <td class="actions">
+              <button disabled>Editar</button>
+              <button disabled>Restablecer</button>
+            </td>
+
+          </tr>
+
+<tr *ngIf="usuariosFiltrados.length === 0">
+
+  <td colspan="6" class="empty-state">
+
+    {{ usuarios.length === 0
+      ? 'No hay usuarios registrados.'
+      : 'No se encontraron usuarios que coincidan con los filtros.' }}
+
+  </td>
+
+</tr>
+
+        </tbody>
+
+      </table>
+
+    </div>
+
+<div class="panel-footer"
+  *ngIf="!cargandoUsuarios && !errorCarga">
+
+  Mostrando {{ usuariosFiltrados.length }}
+  de {{ usuarios.length }} usuarios registrados.
+
+</div>
+
+  </section>
+
+</div>
+
+<p-dialog
+  header="Registrar nuevo usuario"
+  [(visible)]="mostrarFormulario"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [closable]="!guardandoUsuario"
+  [closeOnEscape]="!guardandoUsuario"
+  [dismissableMask]="false"
+  [style]="{ width: '650px' }"
+  [breakpoints]="{ '700px': '95vw' }"
+  (onHide)="cerrarFormulario()">
+
+  <form
+    [formGroup]="formRegistro"
+    (ngSubmit)="registrarUsuario()">
+
+    <div class="form-grid">
+
+<div class="form-field full-width">
+
+  <label for="nomina">Número de nómina *</label>
+
+  <div class="nomina-search">
+
+    <input
+      id="nomina"
+      type="text"
+      inputmode="numeric"
+      placeholder="Ingresa el número de nómina"
+      formControlName="nomina"
+      [readonly]="buscandoEmpleado || guardandoUsuario">
+
+    <button
+      type="button"
+      class="btn-secondary"
+      (click)="buscarEmpleado()"
+      [disabled]="buscandoEmpleado ||
+                  guardandoUsuario ||
+                  formRegistro.controls.nomina.invalid">
+
+      <i
+        class="pi"
+        [ngClass]="buscandoEmpleado
+          ? 'pi-spin pi-spinner'
+          : 'pi-search'">
+      </i>
+
+      {{ buscandoEmpleado ? 'Buscando...' : 'Buscar' }}
+
+    </button>
+
+  </div>
+
+</div>
+
+<!-- Resultado de la búsqueda -->
+
+<div
+  *ngIf="mensajeBusqueda"
+  class="lookup-message full-width"
+  [class.lookup-found]="empleadoEncontrado !== null"
+  [class.lookup-manual]="empleadoEncontrado === null"
+  role="status">
+
+  <i
+    class="pi"
+    [ngClass]="empleadoEncontrado
+      ? 'pi-check-circle'
+      : 'pi-info-circle'">
+  </i>
+
+  <div>
+
+    {{ mensajeBusqueda }}
+
+    <div *ngIf="empleadoEncontrado"
+      class="employee-reference">
+
+      <strong>
+        {{ empleadoEncontrado.Nombre }}
+      </strong>
+
+      <div>
+        Puesto:
+        {{ empleadoEncontrado.Puesto || 'Sin especificar' }}
+      </div>
+
+    </div>
+
+  </div>
+
+</div>
+
+      <ng-container *ngIf="nominaVerificada !== null"></ng-container>
+      <div class="form-field">
+        <label for="rol">Rol *</label>
+
+        <select id="rol" formControlName="rol">
+          <option value="">Seleccionar rol</option>
+          <option value="Administrador">Administrador</option>
+          <option value="Director">Director</option>
+          <option value="Gerente">Gerente</option>
+        </select>
+
+      </div>
+
+      <div class="form-field full-width">
+        <label for="nombres">Nombre(s) *</label>
+        <input id="nombres"
+          type="text"
+          formControlName="nombres">
+      </div>
+
+      <div class="form-field">
+        <label for="apellidoPaterno">
+          Apellido paterno *
+        </label>
+
+        <input id="apellidoPaterno"
+          type="text"
+          formControlName="apellidoPaterno">
+      </div>
+
+      <div class="form-field">
+        <label for="apellidoMaterno">
+          Apellido materno
+        </label>
+
+        <input id="apellidoMaterno"
+          type="text"
+          formControlName="apellidoMaterno">
+      </div>
+
+      <div class="form-field full-width">
+        <label for="puesto">Puesto</label>
+        <input id="puesto"
+          type="text"
+          formControlName="puesto">
+      </div>
+
+<div class="form-field">
+
+  <label for="password">
+    Contraseña temporal *
+  </label>
+
+  <div class="password-input">
+
+    <input
+      id="password"
+      [type]="mostrarPassword ? 'text' : 'password'"
+      autocomplete="new-password"
+      formControlName="password">
+
+    <button
+      type="button"
+      class="password-toggle"
+      [disabled]="guardandoUsuario"
+      (click)="mostrarPassword = !mostrarPassword"
+      [attr.aria-label]="mostrarPassword
+        ? 'Ocultar contraseña'
+        : 'Mostrar contraseña'">
+
+      <i
+        class="pi"
+        [ngClass]="mostrarPassword
+          ? 'pi-eye-slash'
+          : 'pi-eye'"
+        aria-hidden="true">
+      </i>
+
+    </button>
+
+  </div>
+
+</div>
+
+<div class="form-field">
+
+  <label for="confirmarPassword">
+    Confirmar contraseña *
+  </label>
+
+  <div class="password-input">
+
+    <input
+      id="confirmarPassword"
+      [type]="mostrarConfirmarPassword ? 'text' : 'password'"
+      autocomplete="new-password"
+      formControlName="confirmarPassword">
+
+    <button
+      type="button"
+      class="password-toggle"
+      [disabled]="guardandoUsuario"
+      (click)="mostrarConfirmarPassword = !mostrarConfirmarPassword"
+      [attr.aria-label]="mostrarConfirmarPassword
+        ? 'Ocultar confirmación de contraseña'
+        : 'Mostrar confirmación de contraseña'">
+
+      <i
+        class="pi"
+        [ngClass]="mostrarConfirmarPassword
+          ? 'pi-eye-slash'
+          : 'pi-eye'"
+        aria-hidden="true">
+      </i>
+
+    </button>
+
+  </div>
+
+  <small
+    class="field-error"
+    *ngIf="formRegistro.controls.confirmarPassword.value &&
+      formRegistro.controls.password.value !==
+      formRegistro.controls.confirmarPassword.value">
+
+    Las contraseñas no coinciden.
+
+  </small>
+
+  <small
+    class="field-success"
+    *ngIf="formRegistro.controls.confirmarPassword.value &&
+      formRegistro.controls.password.valid &&
+      formRegistro.controls.password.value ===
+      formRegistro.controls.confirmarPassword.value">
+
+    <i class="pi pi-check-circle"></i>
+    Las contraseñas coinciden.
+
+  </small>
+
+</div>
+<div class="password-info full-width">
+
+  La contraseña debe tener entre 8 y 128 caracteres,
+  incluir una mayúscula, una minúscula, un número y
+  un carácter especial permitido, sin espacios.
+
+</div>
+
+      <label class="checkbox-field full-width">
+        <input type="checkbox" formControlName="activo">
+        Usuario activo
+      </label>
+
+      <label class="checkbox-field full-width">
+
+        <input
+          type="checkbox"
+          formControlName="requiereCambioPassword">
+
+        Solicitar cambio de contraseña al iniciar sesión
+
+      </label>
+
+    </div>
+
+    <div *ngIf="errorRegistro"
+  class="error-message"
+  role="alert">
+
+  {{ errorRegistro }}
+
+</div>
+
+<div class="form-actions">
+
+  <button
+    type="button"
+    class="btn-secondary"
+    [disabled]="guardandoUsuario"
+    (click)="cerrarFormulario()">
+
+    Cancelar
+
+  </button>
+
+  <button
+  type="submit"
+  class="btn-primary"
+  [disabled]="guardandoUsuario ||
+              buscandoEmpleado ||
+              nominaVerificada === null">
+
+  {{ guardandoUsuario
+    ? 'Registrando...'
+    : 'Registrar usuario' }}
+
+</button>
+
+</div>
+
+</form>
+
+</p-dialog>

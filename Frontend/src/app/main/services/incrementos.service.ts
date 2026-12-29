@@ -16,22 +16,22 @@ export class IncrementosService {
 
 
   public getAllIncrementos():Observable<IncrementosRes[]>{
-    return this.httpClient.get<IncrementosRes[]>('http://localhost:5094/api/incrementos/all')
+    return this.httpClient.get<IncrementosRes[]>('/api/incrementos/all')
   }
 
   public getJefesIncrementos(nominaID:number):Observable<IncrementosRes[]>{
-    return this.httpClient.get<IncrementosRes[]>(`http://localhost:5094/api/incrementos/jefes/${nominaID}`)
+    return this.httpClient.get<IncrementosRes[]>(`/api/incrementos/jefes/${nominaID}`)
   }
 
   public getEmpleadosIncrementos(nominaID:number):Observable<IncrementosRes[]>{
-    return this.httpClient.get<IncrementosRes[]>(`http://localhost:5094/api/incrementos/empleados/${nominaID}`)
+    return this.httpClient.get<IncrementosRes[]>(`/api/incrementos/empleados/${nominaID}`)
   }
 
   public actualizarEmpleado(empleado: IncrementosRes) {
-    return this.httpClient.put<IncrementosRes>(`http://localhost:5094/api/incrementos/updateIncremento/${empleado.Nomina}`, empleado, {headers:this.headers});
+    return this.httpClient.put<IncrementosRes>(`/api/incrementos/updateIncremento/${empleado.Nomina}`, empleado, {headers:this.headers});
   }
   public getUserIncrementos(nominaID:number):Observable<IncrementosRes[]>{
-    return this.httpClient.get<IncrementosRes[]>(`http://localhost:5094/api/incrementos/user/${nominaID}`)
+    return this.httpClient.get<IncrementosRes[]>(`/api/incrementos/user/${nominaID}`)
   }
   
 }

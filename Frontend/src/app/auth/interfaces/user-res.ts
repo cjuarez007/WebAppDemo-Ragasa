@@ -11,4 +11,5 @@ export interface Usuario {
     Puesto:          string;
     NominaId:        number;
     RolId:           number;
+    RequiereCambioPassword: boolean;
 }

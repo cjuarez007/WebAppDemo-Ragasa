@@ -1,7 +1,8 @@
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
+import { Observable, map, switchMap } from 'rxjs';
+
 import { User } from '../interfaces/user';
-import { Observable } from 'rxjs';
 import { UserRes } from '../interfaces/user-res';
 
 @Injectable({
@@ -9,14 +10,99 @@ import { UserRes } from '../interfaces/user-res';
 })
 export class AuthService {
 
-  constructor(private httpClient : HttpClient) { }
+  private readonly api = '/api/Usuarios';
 
-  private headers = new HttpHeaders({
-    'Content-Type': 'application/json'
-  });
+  constructor(private httpClient: HttpClient) { }
 
-  public login(user : User):Observable<UserRes>{
-    console.log(user)
-    return this.httpClient.post<UserRes>('http://localhost:5094/api/Usuarios/login', user, {headers: this.headers})
+  // Obtener token de protección CSRF
+  public obtenerCsrf(): Observable<string> {
+    return this.httpClient.get<{ csrfToken: string }>(
+      `${this.api}/csrf`,
+      { withCredentials: true }
+    ).pipe(
+      map(res => res.csrfToken)
+    );
+  }
+
+  // Iniciar sesión
+  public login(user: User): Observable<UserRes> {
+    return this.obtenerCsrf().pipe(
+      switchMap(token =>
+        this.httpClient.post<UserRes>(
+          `${this.api}/login`,
+          user,
+          {
+            withCredentials: true,
+            headers: {
+              'X-XSRF-TOKEN': token
+            }
+          }
+        )
+      )
+    );
+  }
+
+  public cambiarPassword(
+  passwordActual: string,
+  nuevaPassword: string,
+  confirmarPassword: string
+): Observable<{ success: boolean; message: string }> {
+
+  return this.obtenerCsrf().pipe(
+
+    switchMap(token =>
+      this.httpClient.post<{
+        success: boolean;
+        message: string;
+      }>(
+        `${this.api}/cambiar-password`,
+        {
+          PasswordActual: passwordActual,
+          NuevaPassword: nuevaPassword,
+          ConfirmarPassword: confirmarPassword
+        },
+        {
+          withCredentials: true,
+          headers: {
+            'X-XSRF-TOKEN': token
+          }
+        }
+      )
+    )
+
+  );
+
+}
+
+  // Consultar la sesión actual
+  public me(): Observable<UserRes> {
+    return this.httpClient.get<UserRes>(
+      `${this.api}/me`,
+      { withCredentials: true }
+    );
+  }
+
+  // Finalizar sesión
+  public logout(): Observable<{
+    success: boolean;
+    message: string;
+  }> {
+    return this.obtenerCsrf().pipe(
+      switchMap(token =>
+        this.httpClient.post<{
+          success: boolean;
+          message: string;
+        }>(
+          `${this.api}/logout`,
+          {},
+          {
+            withCredentials: true,
+            headers: {
+              'X-XSRF-TOKEN': token
+            }
+          }
+        )
+      )
+    );
   }
 }

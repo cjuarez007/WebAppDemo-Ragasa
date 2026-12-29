@@ -66,18 +66,20 @@
           },
           "defaultConfiguration": "production"
         },
-        "serve": {
-          "builder": "@angular-devkit/build-angular:dev-server",
-          "configurations": {
-            "production": {
-              "buildTarget": "Frontend:build:production"
-            },
-            "development": {
-              "buildTarget": "Frontend:build:development"
-            }
-          },
-          "defaultConfiguration": "development"
-        },
+"serve": {
+  "builder": "@angular-devkit/build-angular:dev-server",
+  "configurations": {
+    "production": {
+      "buildTarget": "Frontend:build:production"
+    },
+    "development": {
+      "buildTarget": "Frontend:build:development",
+      "proxyConfig": "src/proxy.conf.json",
+      "host": "localhost"
+    }
+  },
+  "defaultConfiguration": "development"
+},
         "extract-i18n": {
           "builder": "@angular-devkit/build-angular:extract-i18n",
           "options": {

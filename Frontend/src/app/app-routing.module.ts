@@ -16,6 +16,13 @@ const routes: Routes = [
     loadChildren: () => import('../app/main/main.module').then(m => m.MainModule)
   },
   {
+  path: 'cambiar-password',
+  canMatch: [sessionActiveGuard],
+  loadComponent: () =>
+    import('./auth/pages/cambiar-password/cambiar-password.component')
+      .then(m => m.CambiarPasswordComponent)
+},
+  {
     path:'',
     redirectTo: 'auth',
     pathMatch: 'full'

@@ -1,7 +1,10 @@
-import { Component, OnInit, inject} from '@angular/core';
+import { Component, OnInit, inject, isDevMode } from '@angular/core';
 import { Router } from '@angular/router';
 import { MenuItem } from 'primeng/api';
 import { MenubarModule } from 'primeng/menubar';
+
+import { AuthService } from '../../../auth/services/auth.service';
+import { HttpErrorResponse } from '@angular/common/http';
 
 @Component({
   selector: 'app-menu',
@@ -11,44 +14,98 @@ import { MenubarModule } from 'primeng/menubar';
 export class MenuComponent implements OnInit {
     items: MenuItem[] | undefined;    
     private router = inject(Router);
+    private authService = inject(AuthService);
 
-    public logout():void{
-        localStorage.removeItem('user');
-        this.router.navigate(['/auth']);    
+public logout(): void {
+
+  this.authService.logout().subscribe({
+
+    next: () => {
+      this.finalizarSesionLocal();
+    },
+
+    error: (err: HttpErrorResponse) => {
+
+      if (err.status === 401) {
+        this.finalizarSesionLocal();
+      } else {
+        alert(
+          'No fue posible confirmar el cierre de sesión. Inténtalo nuevamente.'
+        );
+      }
+
     }
 
-    ngOnInit() {
-        this.items = [
-            // {
-            //     label: 'Home',
-            //     icon: 'pi pi-home',
-            //     routerLink: ['/main/Panel-Carga']
-            // },
-            {
-                label: 'Panel de Carga',
-                icon: 'pi pi-file-arrow-up',
-                routerLink: ['/main/Panel-Carga']
-            },          
-            {
-                label: 'Panel de Incrementos',
-                icon: 'pi pi-file-edit',
-                routerLink: ['/main/Panel-Incrementos']
-            },          
-            // {
-            //     label: 'Panel de Gestion',
-            //     icon: 'pi pi-chart-pie',
-            //     routerLink: ['/main/Panel-Incrementos']
-            // },          
-            // {
-            //     label: 'Panel Resumen',
-            //     icon: 'pi pi-chart-bar',
-            //     routerLink: ['/main/Panel-Incrementos']
-            // },
-            {                
-                label: 'Finalizar Sesión',
-                icon: 'pi pi-sign-out',                            
-                command: () => this.logout()
-            },
-        ]
+  });
+
+}
+
+private finalizarSesionLocal(): void {
+  localStorage.removeItem('user');
+  this.router.navigate(['/auth/login']);
+}
+
+ngOnInit(): void {
+
+  const cerrarSesion: MenuItem = {
+    label: 'Finalizar Sesión',
+    icon: 'pi pi-sign-out',
+    command: () => this.logout()
+  };
+
+  this.items = [cerrarSesion];
+
+  this.authService.me().subscribe({
+
+    next: (res) => {
+
+      if (!res.success || !res.usuario) {
+        return;
+      }
+
+      const rol = res.usuario.RolId;
+
+      const opciones: MenuItem[] = [];
+
+      // Opciones existentes de los tres roles
+      if ([1, 2, 3].includes(rol)) {
+
+        opciones.push({
+          label: 'Panel de Carga',
+          icon: 'pi pi-file-arrow-up',
+          routerLink: ['/main/Panel-Carga']
+        });
+
+        opciones.push({
+          label: 'Panel de Incrementos',
+          icon: 'pi pi-file-edit',
+          routerLink: ['/main/Panel-Incrementos']
+        });
+
+      }
+
+      // Opciones exclusivas del administrador
+      if (rol === 1 && isDevMode()) {
+
+        opciones.push({
+          label: 'Administración (Vista previa)',
+          icon: 'pi pi-users',
+          routerLink: ['/main/admin-preview/usuarios']
+        });
+
+      }
+
+      opciones.push(cerrarSesion);
+
+      this.items = opciones;
+
+    },
+
+    error: () => {
+      this.items = [cerrarSesion];
     }
+
+  });
+
+}
 }
