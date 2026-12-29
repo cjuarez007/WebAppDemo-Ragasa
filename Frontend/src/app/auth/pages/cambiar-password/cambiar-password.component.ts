@@ -44,9 +44,9 @@ nuevaPassword: ['', [
   Validators.required,
   Validators.minLength(8),
   Validators.maxLength(128),
-  Validators.pattern(
-    /^(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[-*?!@#$\/(){}=.,;:])[A-Za-z0-9\-*?!@#$\/(){}=.,;:]+$/
-  )
+Validators.pattern(
+  /^(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[-_*?!@#$\/(){}=.,;:])[A-Za-z0-9\-_*?!@#$\/(){}=.,;:]+$/
+)
 ]],
 
     confirmarPassword: ['', [

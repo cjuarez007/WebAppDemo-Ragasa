@@ -95,16 +95,16 @@ export class UsuariosComponent implements OnInit {
 
     rol: ['', [
       Validators.required,
-      Validators.pattern(/^(Director|Gerente)$/)
+      Validators.pattern(/^(Administrador|Director|Gerente)$/)
     ]],
 
     password: ['', [
     Validators.required,
     Validators.minLength(8),
     Validators.maxLength(128),
-    Validators.pattern(
-    /^(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[-*?!@#$\/(){}=.,;:])[A-Za-z0-9\-*?!@#$\/(){}=.,;:]+$/
-    )
+Validators.pattern(
+  /^(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[-_*?!@#$\/(){}=.,;:])[A-Za-z0-9\-_*?!@#$\/(){}=.,;:]+$/
+)
   ]],
 
     confirmarPassword: ['', [
@@ -428,16 +428,30 @@ buscarEmpleado(): void {
 
     this.errorRegistro = '';
 
-    if (this.formRegistro.invalid) {
+if (this.formRegistro.invalid) {
 
-      this.formRegistro.markAllAsTouched();
+  this.formRegistro.markAllAsTouched();
 
-      this.errorRegistro =
-        'Completa los campos obligatorios.';
+  const camposInvalidos = Object.entries(
+    this.formRegistro.controls
+  )
+  .filter(([_, control]) => control.invalid)
+  .map(([nombre, control]) => {
 
-      return;
+    const errores = Object.keys(
+      control.errors ?? {}
+    ).join(', ');
 
-    }
+    return `${nombre} (${errores})`;
+
+  });
+
+  this.errorRegistro =
+    'Verifica los siguientes campos: ' +
+    camposInvalidos.join('; ');
+
+  return;
+}
 
     const datos = this.formRegistro.getRawValue();
 
@@ -475,11 +489,13 @@ if (this.nominaVerificada !== nomina) {
 
     }
 
-    const rolId = datos.rol === 'Director'
-      ? 2
-      : datos.rol === 'Gerente'
-        ? 3
-        : 0;
+const rolId = datos.rol === 'Administrador'
+  ? 1
+  : datos.rol === 'Director'
+    ? 2
+    : datos.rol === 'Gerente'
+      ? 3
+      : 0;
 
     if (rolId === 0) {
 

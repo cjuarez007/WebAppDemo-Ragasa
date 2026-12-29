@@ -275,7 +275,7 @@ if (string.IsNullOrWhiteSpace(model.NuevaPassword) ||
     model.NuevaPassword.Length > 128 ||
     !Regex.IsMatch(
         model.NuevaPassword,
-        @"\A(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])(?=.*[-*?!@#$/(){}=.,;:])[A-Za-z0-9\-*?!@#$/(){}=.,;:]+\z"))
+        @"\A(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])(?=.*[-_*?!@#$/(){}=.,;:])[A-Za-z0-9\-_*?!@#$/(){}=.,;:]+\z"))
 {
     return BadRequest(new
     {

@@ -213,8 +213,10 @@ namespace Backend.Controllers
                 });
             }
 
-            // Solo registrar directores y gerentes
-            if (model.RolId != 2 && model.RolId != 3)
+            // Permitir registrar administradores, directores y gerentes
+            if (model.RolId != 1 &&
+                model.RolId != 2 &&
+                model.RolId != 3)
             {
                 return BadRequest(new
                 {
@@ -228,7 +230,7 @@ if (string.IsNullOrWhiteSpace(model.PasswordTemporal) ||
     model.PasswordTemporal.Length > 128 ||
     !Regex.IsMatch(
         model.PasswordTemporal,
-        @"\A(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])(?=.*[-*?!@#$/(){}=.,;:])[A-Za-z0-9\-*?!@#$/(){}=.,;:]+\z"))
+       @"\A(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])(?=.*[-_*?!@#$/(){}=.,;:])[A-Za-z0-9\-_*?!@#$/(){}=.,;:]+\z"))
 {
     return BadRequest(new
     {
