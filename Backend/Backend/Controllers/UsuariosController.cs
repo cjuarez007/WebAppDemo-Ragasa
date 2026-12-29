@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Authorization;
 
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.EntityFrameworkCore;
+using System.Text.RegularExpressions;
 
 using Backend.Security;
 // For more information on enabling Web API for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
@@ -267,15 +268,20 @@ public async Task<IActionResult> CambiarPassword(
             message = "Completa los campos obligatorios."
         });
     }
-
-    if (model.NuevaPassword.Length < 8 ||
-        model.NuevaPassword.Length > 128)
+    
+// Validar longitud y complejidad de la nueva contraseña
+if (string.IsNullOrWhiteSpace(model.NuevaPassword) ||
+    model.NuevaPassword.Length < 8 ||
+    model.NuevaPassword.Length > 128 ||
+    !Regex.IsMatch(
+        model.NuevaPassword,
+        @"\A(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])(?=.*[-*?!@#$/(){}=.,;:])[A-Za-z0-9\-*?!@#$/(){}=.,;:]+\z"))
+{
+    return BadRequest(new
     {
-        return BadRequest(new
-        {
-            message = "La nueva contraseña debe tener entre 8 y 128 caracteres."
-        });
-    }
+        message = "La nueva contraseña debe tener entre 8 y 128 caracteres, una mayúscula, una minúscula, un número y un carácter especial permitido, sin espacios."
+    });
+}
 
     if (model.NuevaPassword != model.ConfirmarPassword)
     {

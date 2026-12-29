@@ -10,8 +10,7 @@
   type="button"
   class="btn-primary"
   (click)="abrirFormulario()"
-  title="Registro de usuarios pendiente de habilitar"
-  disabled>
+  [disabled]="cargandoUsuarios || !!errorCarga">
 
   + Nuevo usuario
 
@@ -190,6 +189,9 @@
   [modal]="true"
   [draggable]="false"
   [resizable]="false"
+  [closable]="!guardandoUsuario"
+  [closeOnEscape]="!guardandoUsuario"
+  [dismissableMask]="false"
   [style]="{ width: '650px' }"
   [breakpoints]="{ '700px': '95vw' }"
   (onHide)="cerrarFormulario()">
@@ -200,14 +202,82 @@
 
     <div class="form-grid">
 
-      <div class="form-field">
-        <label for="nomina">Número de nómina *</label>
-        <input id="nomina"
-          type="text"
-          inputmode="numeric"
-          formControlName="nomina">
+<div class="form-field full-width">
+
+  <label for="nomina">Número de nómina *</label>
+
+  <div class="nomina-search">
+
+    <input
+      id="nomina"
+      type="text"
+      inputmode="numeric"
+      placeholder="Ingresa el número de nómina"
+      formControlName="nomina"
+      [readonly]="buscandoEmpleado || guardandoUsuario">
+
+    <button
+      type="button"
+      class="btn-secondary"
+      (click)="buscarEmpleado()"
+      [disabled]="buscandoEmpleado ||
+                  guardandoUsuario ||
+                  formRegistro.controls.nomina.invalid">
+
+      <i
+        class="pi"
+        [ngClass]="buscandoEmpleado
+          ? 'pi-spin pi-spinner'
+          : 'pi-search'">
+      </i>
+
+      {{ buscandoEmpleado ? 'Buscando...' : 'Buscar' }}
+
+    </button>
+
+  </div>
+
+</div>
+
+<!-- Resultado de la búsqueda -->
+
+<div
+  *ngIf="mensajeBusqueda"
+  class="lookup-message full-width"
+  [class.lookup-found]="empleadoEncontrado !== null"
+  [class.lookup-manual]="empleadoEncontrado === null"
+  role="status">
+
+  <i
+    class="pi"
+    [ngClass]="empleadoEncontrado
+      ? 'pi-check-circle'
+      : 'pi-info-circle'">
+  </i>
+
+  <div>
+
+    {{ mensajeBusqueda }}
+
+    <div *ngIf="empleadoEncontrado"
+      class="employee-reference">
+
+      <strong>
+        {{ empleadoEncontrado.Nombre }}
+      </strong>
+
+      <div>
+        Puesto:
+        {{ empleadoEncontrado.Puesto || 'Sin especificar' }}
       </div>
 
+    </div>
+
+  </div>
+
+</div>
+
+      <ng-container *ngIf="nominaVerificada !== null"></ng-container>
       <div class="form-field">
         <label for="rol">Rol *</label>
 
@@ -254,35 +324,108 @@
           formControlName="puesto">
       </div>
 
-      <div class="form-field">
-        <label for="password">
-          Contraseña temporal *
-        </label>
+<div class="form-field">
 
-        <input id="password"
-          type="password"
-          autocomplete="new-password"
-          formControlName="password">
-      </div>
+  <label for="password">
+    Contraseña temporal *
+  </label>
 
-      <div class="form-field">
-        <label for="confirmarPassword">
-          Confirmar contraseña *
-        </label>
+  <div class="password-input">
 
-        <input id="confirmarPassword"
-          type="password"
-          autocomplete="new-password"
-          formControlName="confirmarPassword">
-      </div>
+    <input
+      id="password"
+      [type]="mostrarPassword ? 'text' : 'password'"
+      autocomplete="new-password"
+      formControlName="password">
 
-      <div class="password-info full-width">
+    <button
+      type="button"
+      class="password-toggle"
+      [disabled]="guardandoUsuario"
+      (click)="mostrarPassword = !mostrarPassword"
+      [attr.aria-label]="mostrarPassword
+        ? 'Ocultar contraseña'
+        : 'Mostrar contraseña'">
 
-        La contraseña debe tener al menos 8 caracteres,
-        una mayúscula, una minúscula, un número y
-        un carácter especial permitido, sin espacios.
+      <i
+        class="pi"
+        [ngClass]="mostrarPassword
+          ? 'pi-eye-slash'
+          : 'pi-eye'"
+        aria-hidden="true">
+      </i>
 
-      </div>
+    </button>
+
+  </div>
+
+</div>
+
+<div class="form-field">
+
+  <label for="confirmarPassword">
+    Confirmar contraseña *
+  </label>
+
+  <div class="password-input">
+
+    <input
+      id="confirmarPassword"
+      [type]="mostrarConfirmarPassword ? 'text' : 'password'"
+      autocomplete="new-password"
+      formControlName="confirmarPassword">
+
+    <button
+      type="button"
+      class="password-toggle"
+      [disabled]="guardandoUsuario"
+      (click)="mostrarConfirmarPassword = !mostrarConfirmarPassword"
+      [attr.aria-label]="mostrarConfirmarPassword
+        ? 'Ocultar confirmación de contraseña'
+        : 'Mostrar confirmación de contraseña'">
+
+      <i
+        class="pi"
+        [ngClass]="mostrarConfirmarPassword
+          ? 'pi-eye-slash'
+          : 'pi-eye'"
+        aria-hidden="true">
+      </i>
+
+    </button>
+
+  </div>
+
+  <small
+    class="field-error"
+    *ngIf="formRegistro.controls.confirmarPassword.value &&
+      formRegistro.controls.password.value !==
+      formRegistro.controls.confirmarPassword.value">
+
+    Las contraseñas no coinciden.
+
+  </small>
+
+  <small
+    class="field-success"
+    *ngIf="formRegistro.controls.confirmarPassword.value &&
+      formRegistro.controls.password.valid &&
+      formRegistro.controls.password.value ===
+      formRegistro.controls.confirmarPassword.value">
+
+    <i class="pi pi-check-circle"></i>
+    Las contraseñas coinciden.
+
+  </small>
+
+</div>
+<div class="password-info full-width">
+
+  La contraseña debe tener entre 8 y 128 caracteres,
+  incluir una mayúscula, una minúscula, un número y
+  un carácter especial permitido, sin espacios.
+
+</div>
 
       <label class="checkbox-field full-width">
         <input type="checkbox" formControlName="activo">
@@ -314,6 +457,7 @@
   <button
     type="button"
     class="btn-secondary"
+    [disabled]="guardandoUsuario"
     (click)="cerrarFormulario()">
 
     Cancelar
@@ -321,13 +465,17 @@
   </button>
 
   <button
-    type="submit"
-    class="btn-primary"
-    disabled>
+  type="submit"
+  class="btn-primary"
+  [disabled]="guardandoUsuario ||
+              buscandoEmpleado ||
+              nominaVerificada === null">
 
-    Registrar usuario
+  {{ guardandoUsuario
+    ? 'Registrando...'
+    : 'Registrar usuario' }}
 
-  </button>
+</button>
 
 </div>
 

@@ -307,3 +307,126 @@ tbody tr:hover {
     grid-template-columns: 1fr;
   }
 }
+/* Buscador de nómina */
+
+.nomina-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.nomina-search input {
+  flex: 1;
+  min-width: 0;
+}
+
+.nomina-search button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+/* Resultados de búsqueda */
+
+.lookup-message {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 7px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.lookup-found {
+  background-color: #e6f3ed;
+  color: #056344;
+  border: 1px solid #c1e2cf;
+}
+
+.lookup-manual {
+  background-color: #fff4de;
+  color: #956515;
+  border: 1px solid #ecd6a9;
+}
+
+.employee-reference {
+  margin-top: 8px;
+}
+
+/* Visibilidad de contraseñas */
+
+.password-input {
+  position: relative;
+  width: 100%;
+}
+
+.password-input input {
+  width: 100%;
+  padding-right: 45px;
+  box-sizing: border-box;
+}
+
+.password-toggle {
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: #667085;
+  cursor: pointer;
+}
+
+.password-toggle:hover:not(:disabled) {
+  background-color: #e6f3ed;
+  color: #056344;
+}
+
+.password-toggle:focus-visible {
+  outline: 2px solid #056344;
+}
+
+.password-toggle:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.password-input input::-ms-reveal {
+  display: none;
+}
+
+/* Validaciones */
+
+.field-error {
+  color: #b91c1c;
+  font-size: 12px;
+}
+
+.field-success {
+  color: #056344;
+  font-size: 12px;
+}
+
+/* Botones deshabilitados */
+
+.btn-primary:disabled,
+.btn-secondary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (max-width: 480px) {
+  .nomina-search {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

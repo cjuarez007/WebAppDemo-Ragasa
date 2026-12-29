@@ -19,7 +19,7 @@ export class PorcentajesEstandarService {
     });
   
     public getPorcentajesEstandar():Observable<PorcentajesEstandar[]>{
-      return this.httpClient.get<PorcentajesEstandar[]>('http://localhost:5094/api/Porcentajes_Estandar', {headers: this.headers});
+      return this.httpClient.get<PorcentajesEstandar[]>('/api/Porcentajes_Estandar', {headers: this.headers});
     }
 
 }

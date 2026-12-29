@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Data.SqlClient;
 using System.Security.Claims;
+using System.Text.RegularExpressions;
 
 namespace Backend.Controllers
 {
@@ -103,6 +104,7 @@ namespace Backend.Controllers
                 return Forbid();
             }
 
+            // Validar número de nómina
             if (nomina <= 0)
             {
                 return BadRequest(new
@@ -111,6 +113,7 @@ namespace Backend.Controllers
                 });
             }
 
+            // Verificar si ya tiene una cuenta registrada
             var existeUsuario = await _context.Usuarios
                 .AnyAsync(u => u.NominaId == nomina);
 
@@ -118,10 +121,12 @@ namespace Backend.Controllers
             {
                 return Conflict(new
                 {
-                    message = "Este empleado ya tiene una cuenta registrada."
+                    codigo = "USUARIO_DUPLICADO",
+                    message = "Esta nómina ya tiene una cuenta registrada."
                 });
             }
 
+            // Buscar la nómina en el catálogo de empleados
             var coincidencias = await _contextEmpleados.Empleados
                 .AsNoTracking()
                 .Where(e => e.Nomina == nomina)
@@ -134,32 +139,39 @@ namespace Backend.Controllers
                 .Take(2)
                 .ToListAsync();
 
+            // Si no existe, se permite iniciar la captura manual
             if (coincidencias.Count == 0)
             {
                 return NotFound(new
                 {
-                    message = "No se encontró un empleado con esa nómina."
+                    codigo = "EMPLEADO_NO_ENCONTRADO",
+                    message = "La nómina no existe en el catálogo de empleados. Puedes registrar los datos manualmente."
                 });
             }
 
+            // Evitar utilizar información de empleados duplicados
             if (coincidencias.Count > 1)
             {
                 return Conflict(new
                 {
-                    message = "Existen varios empleados con esa nómina."
+                    codigo = "EMPLEADO_DUPLICADO",
+                    message = "Existen varios empleados con esa nómina. La información requiere revisión."
                 });
             }
 
             var empleado = coincidencias[0];
 
+            // Validar que el empleado tenga información básica
             if (string.IsNullOrWhiteSpace(empleado.Nombre))
             {
                 return Conflict(new
                 {
+                    codigo = "EMPLEADO_INCOMPLETO",
                     message = "El empleado tiene información incompleta."
                 });
             }
 
+            // Devolver los datos encontrados
             return Ok(empleado);
         }
 
@@ -189,7 +201,7 @@ namespace Backend.Controllers
                 });
             }
 
-            // Validar longitud de los campos
+            // Validar longitud de los campos personales
             if (model.Nombres.Trim().Length > 50 ||
                 model.ApellidoPaterno.Trim().Length > 50 ||
                 (model.ApellidoMaterno?.Trim().Length ?? 0) > 50 ||
@@ -201,7 +213,7 @@ namespace Backend.Controllers
                 });
             }
 
-            // Solo se permite registrar directores y gerentes
+            // Solo registrar directores y gerentes
             if (model.RolId != 2 && model.RolId != 3)
             {
                 return BadRequest(new
@@ -210,18 +222,34 @@ namespace Backend.Controllers
                 });
             }
 
-            // Validar contraseña temporal
-            if (string.IsNullOrWhiteSpace(model.PasswordTemporal) ||
-                model.PasswordTemporal.Length < 8 ||
-                model.PasswordTemporal.Length > 128)
+// Validar longitud y complejidad de contraseña temporal
+if (string.IsNullOrWhiteSpace(model.PasswordTemporal) ||
+    model.PasswordTemporal.Length < 8 ||
+    model.PasswordTemporal.Length > 128 ||
+    !Regex.IsMatch(
+        model.PasswordTemporal,
+        @"\A(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])(?=.*[-*?!@#$/(){}=.,;:])[A-Za-z0-9\-*?!@#$/(){}=.,;:]+\z"))
+{
+    return BadRequest(new
+    {
+        message = "La contraseña debe tener entre 8 y 128 caracteres, una mayúscula, una minúscula, un número y un carácter especial permitido, sin espacios."
+    });
+}
+
+            // Verificar que no exista una cuenta con esa nómina
+            var existeUsuario = await _context.Usuarios
+                .AnyAsync(u => u.NominaId == model.NominaId);
+
+            if (existeUsuario)
             {
-                return BadRequest(new
+                return Conflict(new
                 {
-                    message = "La contraseña temporal debe tener entre 8 y 128 caracteres."
+                    codigo = "USUARIO_DUPLICADO",
+                    message = "Esta nómina ya tiene una cuenta registrada."
                 });
             }
 
-            // Verificar que exista el empleado
+            // Consultar el catálogo de empleados
             var empleados = await _contextEmpleados.Empleados
                 .AsNoTracking()
                 .Where(e => e.Nomina == model.NominaId)
@@ -233,32 +261,25 @@ namespace Backend.Controllers
                 .Take(2)
                 .ToListAsync();
 
-            if (empleados.Count == 0)
+            // La existencia del empleado ya no es obligatoria.
+            // Si existe, verificar que su información sea válida.
+
+            if (empleados.Count > 1)
             {
-                return NotFound(new
+                return Conflict(new
                 {
-                    message = "El empleado no existe."
+                    codigo = "EMPLEADO_DUPLICADO",
+                    message = "Existen varios empleados con esa nómina. La información requiere revisión."
                 });
             }
 
-            if (empleados.Count > 1 ||
+            if (empleados.Count == 1 &&
                 string.IsNullOrWhiteSpace(empleados[0].Nombre))
             {
                 return Conflict(new
                 {
+                    codigo = "EMPLEADO_INCOMPLETO",
                     message = "La información del empleado requiere revisión."
-                });
-            }
-
-            // Verificar que no exista una cuenta
-            var existeUsuario = await _context.Usuarios
-                .AnyAsync(u => u.NominaId == model.NominaId);
-
-            if (existeUsuario)
-            {
-                return Conflict(new
-                {
-                    message = "El empleado ya tiene una cuenta registrada."
                 });
             }
 
@@ -281,11 +302,10 @@ namespace Backend.Controllers
                 usuario,
                 model.PasswordTemporal);
 
-            // Guardar en la base de datos
+            // Guardar únicamente en la tabla usuarios
             try
             {
                 _context.Usuarios.Add(usuario);
-
                 await _context.SaveChangesAsync();
             }
             catch (DbUpdateException ex)
@@ -294,6 +314,7 @@ namespace Backend.Controllers
             {
                 return Conflict(new
                 {
+                    codigo = "USUARIO_DUPLICADO",
                     message = "El usuario ya existe o hay un registro duplicado."
                 });
             }

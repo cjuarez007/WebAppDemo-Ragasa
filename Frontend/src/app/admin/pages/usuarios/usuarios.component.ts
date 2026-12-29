@@ -54,6 +54,15 @@ export class UsuariosComponent implements OnInit {
   usuarios: UsuarioVista[] = [];
   empleadoEncontrado: EmpleadoAdmin | null = null;
 
+  nominaVerificada: number | null = null;
+  mensajeBusqueda = '';
+
+  private versionBusqueda = 0;
+
+  // Visibilidad de contraseñas
+  mostrarPassword = false;
+  mostrarConfirmarPassword = false;
+
   // Formulario de registro
   formRegistro = this.fb.nonNullable.group({
 
@@ -90,11 +99,13 @@ export class UsuariosComponent implements OnInit {
     ]],
 
     password: ['', [
-      Validators.required,
-      Validators.minLength(15),
-      Validators.maxLength(128),
-      Validators.pattern(/\S/)
-    ]],
+    Validators.required,
+    Validators.minLength(8),
+    Validators.maxLength(128),
+    Validators.pattern(
+    /^(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[-*?!@#$\/(){}=.,;:])[A-Za-z0-9\-*?!@#$\/(){}=.,;:]+$/
+    )
+  ]],
 
     confirmarPassword: ['', [
       Validators.required
@@ -116,10 +127,13 @@ export class UsuariosComponent implements OnInit {
     // Invalidar la búsqueda si cambia la nómina
     this.formRegistro.controls.nomina.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
+.subscribe(() => {
 
-        this.empleadoEncontrado = null;
-        this.errorRegistro = '';
+  this.empleadoEncontrado = null;
+  this.nominaVerificada = null;
+  this.mensajeBusqueda = '';
+  this.errorRegistro = '';
+  this.versionBusqueda++;
 
         this.formRegistro.patchValue({
           nombres: '',
@@ -259,107 +273,149 @@ export class UsuariosComponent implements OnInit {
   // FORMULARIO
   // =====================================
 
-  abrirFormulario(): void {
+abrirFormulario(): void {
 
-    this.formRegistro.reset();
+  this.formRegistro.reset();
 
-    this.empleadoEncontrado = null;
-    this.errorRegistro = '';
-    this.mensajeRegistro = '';
-    this.mostrarFormulario = true;
+  this.empleadoEncontrado = null;
+  this.nominaVerificada = null;
+  this.mensajeBusqueda = '';
+  this.errorRegistro = '';
+  this.mensajeRegistro = '';
 
-  }
+  this.mostrarPassword = false;
+  this.mostrarConfirmarPassword = false;
 
-  cerrarFormulario(): void {
+  this.mostrarFormulario = true;
 
-    this.mostrarFormulario = false;
-    this.formRegistro.reset();
-    this.empleadoEncontrado = null;
-    this.errorRegistro = '';
+}
 
-  }
+cerrarFormulario(): void {
+
+  this.mostrarFormulario = false;
+  this.formRegistro.reset();
+
+  this.empleadoEncontrado = null;
+  this.nominaVerificada = null;
+  this.mensajeBusqueda = '';
+  this.errorRegistro = '';
+
+  this.mostrarPassword = false;
+  this.mostrarConfirmarPassword = false;
+
+}
 
   // =====================================
   // BUSCAR EMPLEADO
   // =====================================
+buscarEmpleado(): void {
 
-  buscarEmpleado(): void {
+  if (!this.mostrarFormulario ||
+      this.buscandoEmpleado ||
+      this.guardandoUsuario) return;
 
-    if (this.buscandoEmpleado ||
-        this.guardandoUsuario) return;
+  this.errorRegistro = '';
+  this.mensajeBusqueda = '';
+  this.empleadoEncontrado = null;
+  this.nominaVerificada = null;
 
-    this.errorRegistro = '';
-    this.empleadoEncontrado = null;
+  const controlNomina =
+    this.formRegistro.controls.nomina;
 
-    const controlNomina =
-      this.formRegistro.controls.nomina;
+  if (controlNomina.invalid) {
 
-    if (controlNomina.invalid) {
+    controlNomina.markAsTouched();
 
-      controlNomina.markAsTouched();
+    this.errorRegistro =
+      'Ingresa un número de nómina válido.';
 
-      this.errorRegistro =
-        'Ingresa un número de nómina válido.';
+    return;
 
-      return;
+  }
 
-    }
+  const nomina = Number(controlNomina.value);
+  const version = ++this.versionBusqueda;
 
-    const nomina = Number(controlNomina.value);
+  this.buscandoEmpleado = true;
 
-    this.buscandoEmpleado = true;
+  this.usuariosService.buscarEmpleado(nomina)
+    .pipe(
+      finalize(() => {
+        this.buscandoEmpleado = false;
+      })
+    )
+    .subscribe({
 
-    this.usuariosService.buscarEmpleado(nomina)
-      .pipe(
-        finalize(() => {
-          this.buscandoEmpleado = false;
-        })
-      )
-      .subscribe({
+      next: (empleado) => {
 
-        next: (empleado) => {
+        if (!this.mostrarFormulario ||
+            Number(controlNomina.value) !== nomina ||
+            version !== this.versionBusqueda) {
+          return;
+        }
 
-          // Evitar utilizar una respuesta anterior
-          if (!this.mostrarFormulario ||
-              Number(controlNomina.value) !== nomina) {
-            return;
-          }
+        this.empleadoEncontrado = empleado;
+        this.nominaVerificada = nomina;
 
-          this.empleadoEncontrado = empleado;
+        this.mensajeBusqueda =
+          'Empleado encontrado. Verifica y completa sus datos.';
 
-          // Recuperar el puesto sin truncarlo
-          const puesto = empleado.Puesto ?? '';
+        const puesto = empleado.Puesto ?? '';
+
+        this.formRegistro.patchValue({
+
+          nombres: '',
+          apellidoPaterno: '',
+          apellidoMaterno: '',
+
+          puesto: puesto.length <= 50
+            ? puesto
+            : ''
+
+        });
+
+      },
+
+      error: (err) => {
+
+        if (!this.mostrarFormulario ||
+            Number(controlNomina.value) !== nomina ||
+            version !== this.versionBusqueda) {
+          return;
+        }
+
+        // Permitir registro manual de una nómina nueva
+        if (err.status === 404 &&
+            err.error?.codigo === 'EMPLEADO_NO_ENCONTRADO') {
+
+          this.nominaVerificada = nomina;
+
+          this.mensajeBusqueda =
+            'Nómina no encontrada. Puedes ingresar los datos manualmente.';
 
           this.formRegistro.patchValue({
-
             nombres: '',
             apellidoPaterno: '',
             apellidoMaterno: '',
-
-            puesto: puesto.length <= 50
-              ? puesto
-              : ''
-
+            puesto: ''
           });
 
-        },
-
-        error: (err) => {
-
-          if (!this.mostrarFormulario ||
-              Number(controlNomina.value) !== nomina) {
-            return;
-          }
-
-          this.errorRegistro =
-            err.error?.message ||
-            'No fue posible encontrar al empleado.';
+          return;
 
         }
 
-      });
+        // Cualquier otro error impide continuar
+        this.nominaVerificada = null;
 
-  }
+        this.errorRegistro =
+          err.error?.message ||
+          'No fue posible verificar la nómina.';
+
+      }
+
+    });
+
+}
 
   // =====================================
   // REGISTRAR USUARIO
@@ -387,16 +443,14 @@ export class UsuariosComponent implements OnInit {
 
     const nomina = Number(datos.nomina);
 
-    // Verificar que se haya consultado al empleado
-    if (!this.empleadoEncontrado ||
-        this.empleadoEncontrado.Nomina !== nomina) {
+// Verificar que la nómina haya sido consultada
+if (this.nominaVerificada !== nomina) {
 
-      this.errorRegistro =
-        'Primero debes buscar y verificar al empleado.';
+  this.errorRegistro =
+    'Primero debes buscar y verificar el número de nómina.';
 
-      return;
-
-    }
+  return;
+}
 
     if (datos.password !== datos.confirmarPassword) {
 
@@ -454,6 +508,8 @@ export class UsuariosComponent implements OnInit {
 
     };
 
+    this.mostrarPassword = false;
+    this.mostrarConfirmarPassword = false;
     this.guardandoUsuario = true;
 
     this.usuariosService.registrarUsuario(nuevoUsuario)
