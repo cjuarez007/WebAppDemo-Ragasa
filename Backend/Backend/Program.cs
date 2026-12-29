@@ -8,6 +8,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 
 using Backend.Security;
+using Microsoft.Extensions.FileProviders;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -121,10 +122,9 @@ builder.Services.AddAntiforgery(options =>
 });
 
 // Configurar servicios
-builder.Services.AddControllers()
+builder.Services.AddControllersWithViews()
     .AddJsonOptions(options =>
     {
-        // Mantener nombres de propiedades tal cual (no camelCase)
         options.JsonSerializerOptions.PropertyNamingPolicy = null;
     });
 
@@ -186,5 +186,52 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+
+// Servir Angular únicamente durante pruebas locales
+if (app.Environment.IsDevelopment() &&
+    app.Configuration.GetValue<bool>("ServeLocalFrontend"))
+{
+var frontendPath = Path.Combine(
+    Environment.GetFolderPath(
+        Environment.SpecialFolder.LocalApplicationData),
+    "RAGASA",
+    "frontend-test",
+    "browser");
+
+    if (!File.Exists(Path.Combine(frontendPath, "index.html")))
+    {
+        throw new InvalidOperationException(
+            "No se encontró el frontend compilado.");
+    }
+
+    var proveedor = new PhysicalFileProvider(frontendPath);
+
+    app.UseFileServer(new FileServerOptions
+    {
+        FileProvider = proveedor,
+        EnableDirectoryBrowsing = false
+    });
+
+    var archivosEstaticos = new StaticFileOptions
+    {
+        FileProvider = proveedor
+    };
+
+    // Rutas de navegación de Angular
+    app.MapFallbackToFile(
+        "auth/{*path:nonfile}",
+        "index.html",
+        archivosEstaticos);
+
+    app.MapFallbackToFile(
+        "main/{*path:nonfile}",
+        "index.html",
+        archivosEstaticos);
+
+    app.MapFallbackToFile(
+        "cambiar-password",
+        "index.html",
+        archivosEstaticos);
+}
 
 app.Run();

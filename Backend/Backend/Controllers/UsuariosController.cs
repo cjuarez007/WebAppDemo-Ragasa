@@ -268,12 +268,12 @@ public async Task<IActionResult> CambiarPassword(
         });
     }
 
-    if (model.NuevaPassword.Length < 15 ||
+    if (model.NuevaPassword.Length < 8 ||
         model.NuevaPassword.Length > 128)
     {
         return BadRequest(new
         {
-            message = "La nueva contraseña debe tener entre 15 y 128 caracteres."
+            message = "La nueva contraseña debe tener entre 8 y 128 caracteres."
         });
     }
 

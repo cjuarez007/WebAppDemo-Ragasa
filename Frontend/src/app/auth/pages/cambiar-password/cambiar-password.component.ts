@@ -29,6 +29,11 @@ export class CambiarPasswordComponent {
   errorMensaje: string = '';
   guardando: boolean = false;
 
+  // Control de visibilidad de las contraseñas
+  mostrarPasswordActual: boolean = false;
+  mostrarNuevaPassword: boolean = false;
+  mostrarConfirmarPassword: boolean = false;
+
   formPassword = this.fb.nonNullable.group({
 
     passwordActual: ['', [
@@ -37,7 +42,7 @@ export class CambiarPasswordComponent {
 
     nuevaPassword: ['', [
       Validators.required,
-      Validators.minLength(15),
+      Validators.minLength(8),
       Validators.maxLength(128)
     ]],
 
@@ -72,7 +77,6 @@ export class CambiarPasswordComponent {
         'Las contraseñas no coinciden.';
 
       return;
-
     }
 
     if (datos.passwordActual === datos.nuevaPassword) {
@@ -81,8 +85,12 @@ export class CambiarPasswordComponent {
         'La nueva contraseña debe ser diferente de la actual.';
 
       return;
-
     }
+
+    // Ocultar las contraseñas antes de realizar la solicitud
+    this.mostrarPasswordActual = false;
+    this.mostrarNuevaPassword = false;
+    this.mostrarConfirmarPassword = false;
 
     this.guardando = true;
 

@@ -1,8 +1,19 @@
-import { Component, inject, OnInit } from '@angular/core';
+import {
+  Component,
+  inject,
+  OnInit,
+  DestroyRef
+} from '@angular/core';
+
 import { FormBuilder, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { UsuariosService } from '../../services/usuarios.service';
+import {
+  UsuariosService,
+  EmpleadoAdmin,
+  RegistrarUsuarioRequest
+} from '../../services/usuarios.service';
 
 interface UsuarioVista {
   usuarioId: number;
@@ -23,156 +34,205 @@ export class UsuariosComponent implements OnInit {
 
   private fb = inject(FormBuilder);
   private usuariosService = inject(UsuariosService);
+  private destroyRef = inject(DestroyRef);
 
-cargandoUsuarios: boolean = false;
-errorCarga: string = '';
+  // Estados de la pantalla
+  cargandoUsuarios = false;
+  buscandoEmpleado = false;
+  guardandoUsuario = false;
+  mostrarFormulario = false;
 
-mostrarFormulario: boolean = false;
-errorRegistro: string = '';
-mensajeRegistro: string = '';
+  errorCarga = '';
+  errorRegistro = '';
+  mensajeRegistro = '';
 
-formRegistro = this.fb.nonNullable.group({
+  // Filtros
+  busqueda = '';
+  filtroRol = '';
 
-  nomina: ['', [
-    Validators.required,
-    Validators.pattern(/^[0-9]+$/),
-    Validators.min(1),
-    Validators.max(2147483647)
-  ]],
+  // Datos
+  usuarios: UsuarioVista[] = [];
+  empleadoEncontrado: EmpleadoAdmin | null = null;
 
-  nombres: ['', [
-    Validators.required,
-    Validators.maxLength(50),
-    Validators.pattern(/\S/)
-  ]],
+  // Formulario de registro
+  formRegistro = this.fb.nonNullable.group({
 
-  apellidoPaterno: ['', [
-    Validators.required,
-    Validators.maxLength(50),
-    Validators.pattern(/\S/)
-  ]],
+    nomina: ['', [
+      Validators.required,
+      Validators.pattern(/^[0-9]+$/),
+      Validators.min(1),
+      Validators.max(2147483647)
+    ]],
 
-  apellidoMaterno: ['', [Validators.maxLength(50)]],
+    nombres: ['', [
+      Validators.required,
+      Validators.maxLength(50),
+      Validators.pattern(/\S/)
+    ]],
 
-  puesto: ['', [Validators.maxLength(50)]],
+    apellidoPaterno: ['', [
+      Validators.required,
+      Validators.maxLength(50),
+      Validators.pattern(/\S/)
+    ]],
 
-  rol: ['', [Validators.required]],
+    apellidoMaterno: ['', [
+      Validators.maxLength(50)
+    ]],
 
-  password: ['', [
-    Validators.required,
-    Validators.minLength(8),
-    Validators.maxLength(128),
-    Validators.pattern(
-      /^(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[-*?!@#$\/(){}=.,;:])[A-Za-z0-9\-*?!@#$\/(){}=.,;:]+$/
-    )
-  ]],
+    puesto: ['', [
+      Validators.maxLength(50)
+    ]],
 
-  confirmarPassword: ['', [Validators.required]],
+    rol: ['', [
+      Validators.required,
+      Validators.pattern(/^(Director|Gerente)$/)
+    ]],
 
-  activo: [true],
+    password: ['', [
+      Validators.required,
+      Validators.minLength(15),
+      Validators.maxLength(128),
+      Validators.pattern(/\S/)
+    ]],
 
-  requiereCambioPassword: [true]
+    confirmarPassword: ['', [
+      Validators.required
+    ]],
 
-});
+    activo: [true],
 
-  busqueda: string = '';
-  filtroRol: string = '';
+    requiereCambioPassword: [{
+      value: true,
+      disabled: true
+    }]
 
-usuarios: UsuarioVista[] = [];
+  });
 
-ngOnInit(): void {
-  this.cargarUsuarios();
-}
+  ngOnInit(): void {
 
-private obtenerNombreRol(rolId: number): string {
+    this.cargarUsuarios();
 
-  switch (rolId) {
+    // Invalidar la búsqueda si cambia la nómina
+    this.formRegistro.controls.nomina.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
 
-    case 1:
-      return 'Administrador';
+        this.empleadoEncontrado = null;
+        this.errorRegistro = '';
 
-    case 2:
-      return 'Director';
+        this.formRegistro.patchValue({
+          nombres: '',
+          apellidoPaterno: '',
+          apellidoMaterno: '',
+          puesto: ''
+        }, { emitEvent: false });
 
-    case 3:
-      return 'Gerente';
-
-    default:
-      return 'Rol no reconocido';
+      });
 
   }
 
-}
+  // =====================================
+  // CONSULTA DE USUARIOS
+  // =====================================
 
-public cargarUsuarios(): void {
+  private obtenerNombreRol(rolId: number): string {
 
-  this.cargandoUsuarios = true;
-  this.errorCarga = '';
+    switch (rolId) {
 
-  this.usuariosService.obtenerUsuarios()
-    .pipe(
-      finalize(() => {
-        this.cargandoUsuarios = false;
-      })
-    )
-    .subscribe({
+      case 1:
+        return 'Administrador';
 
-      next: (res) => {
+      case 2:
+        return 'Director';
 
-        this.usuarios = res.map(usuario => ({
+      case 3:
+        return 'Gerente';
 
-          usuarioId: usuario.UsuarioId,
+      default:
+        return 'Rol no reconocido';
 
-          nomina: usuario.NominaId,
+    }
 
-          nombre: [
-            usuario.Nombres,
-            usuario.ApellidoPaterno,
-            usuario.ApellidoMaterno
-          ].filter(Boolean).join(' '),
+  }
 
-          puesto: usuario.Puesto ?? 'Sin especificar',
+  public cargarUsuarios(): void {
 
-          rol: this.obtenerNombreRol(usuario.RolId),
+    this.cargandoUsuarios = true;
+    this.errorCarga = '';
 
-          activo: usuario.Activo,
+    this.usuariosService.obtenerUsuarios()
+      .pipe(
+        finalize(() => {
+          this.cargandoUsuarios = false;
+        })
+      )
+      .subscribe({
 
-          requiereCambioPassword:
-            usuario.RequiereCambioPassword
+        next: (res) => {
 
-        }));
+          this.usuarios = res.map(usuario => ({
 
-      },
+            usuarioId: usuario.UsuarioId,
 
-      error: (err) => {
+            nomina: usuario.NominaId,
 
-        this.usuarios = [];
+            nombre: [
+              usuario.Nombres,
+              usuario.ApellidoPaterno,
+              usuario.ApellidoMaterno
+            ].filter(Boolean).join(' '),
 
-        if (err.status === 401) {
+            puesto: usuario.Puesto ?? 'Sin especificar',
 
-          this.errorCarga =
-            'No existe una sesión válida.';
+            rol: this.obtenerNombreRol(usuario.RolId),
 
-        } else if (err.status === 403) {
+            activo: usuario.Activo,
 
-          this.errorCarga =
-            'No tienes permisos vigentes o debes actualizar tu contraseña.';
+            requiereCambioPassword:
+              usuario.RequiereCambioPassword
 
-        } else {
+          }));
 
-          this.errorCarga =
-            'No fue posible consultar los usuarios.';
+        },
+
+        error: (err) => {
+
+          this.usuarios = [];
+
+          if (err.status === 401) {
+
+            this.errorCarga =
+              'No existe una sesión válida.';
+
+          } else if (err.status === 403) {
+
+            this.errorCarga =
+              'No tienes permisos vigentes o debes actualizar tu contraseña.';
+
+          } else {
+
+            this.errorCarga =
+              'No fue posible consultar los usuarios.';
+
+          }
 
         }
 
-      }
+      });
 
-    });
+  }
 
-}
+  // =====================================
+  // INDICADORES Y FILTROS
+  // =====================================
 
   contarRol(rol: string): number {
-    return this.usuarios.filter(u => u.rol === rol).length;
+
+    return this.usuarios.filter(
+      u => u.rol === rol
+    ).length;
+
   }
 
   get usuariosFiltrados(): UsuarioVista[] {
@@ -190,64 +250,241 @@ public cargarUsuarios(): void {
         usuario.rol === this.filtroRol;
 
       return coincideBusqueda && coincideRol;
+
     });
+
   }
+
+  // =====================================
+  // FORMULARIO
+  // =====================================
 
   abrirFormulario(): void {
 
-  this.formRegistro.reset();
-  this.errorRegistro = '';
-  this.mensajeRegistro = '';
-  this.mostrarFormulario = true;
+    this.formRegistro.reset();
 
-}
-
-cerrarFormulario(): void {
-
-  this.mostrarFormulario = false;
-  this.formRegistro.reset();
-  this.errorRegistro = '';
-
-}
-
-registrarUsuario(): void {
-
-  this.errorRegistro = '';
-
-  if (this.formRegistro.invalid) {
-
-    this.formRegistro.markAllAsTouched();
-
-    this.errorRegistro =
-      'Completa los campos obligatorios y verifica las validaciones.';
-
-    return;
-  }
-
-  const datos = this.formRegistro.getRawValue();
-
-  if (datos.password !== datos.confirmarPassword) {
-
-    this.errorRegistro = 'Las contraseñas no coinciden.';
-    return;
+    this.empleadoEncontrado = null;
+    this.errorRegistro = '';
+    this.mensajeRegistro = '';
+    this.mostrarFormulario = true;
 
   }
 
-  const nomina = Number(datos.nomina);
+  cerrarFormulario(): void {
 
-  const existeUsuario = this.usuarios.some(
-    usuario => usuario.nomina === nomina
-  );
-
-  if (existeUsuario) {
-
-    this.errorRegistro = 'El número de nómina ya existe.';
-    return;
+    this.mostrarFormulario = false;
+    this.formRegistro.reset();
+    this.empleadoEncontrado = null;
+    this.errorRegistro = '';
 
   }
 
-this.errorRegistro =
-  'El registro de usuarios todavía no está habilitado.';
+  // =====================================
+  // BUSCAR EMPLEADO
+  // =====================================
 
-}
+  buscarEmpleado(): void {
+
+    if (this.buscandoEmpleado ||
+        this.guardandoUsuario) return;
+
+    this.errorRegistro = '';
+    this.empleadoEncontrado = null;
+
+    const controlNomina =
+      this.formRegistro.controls.nomina;
+
+    if (controlNomina.invalid) {
+
+      controlNomina.markAsTouched();
+
+      this.errorRegistro =
+        'Ingresa un número de nómina válido.';
+
+      return;
+
+    }
+
+    const nomina = Number(controlNomina.value);
+
+    this.buscandoEmpleado = true;
+
+    this.usuariosService.buscarEmpleado(nomina)
+      .pipe(
+        finalize(() => {
+          this.buscandoEmpleado = false;
+        })
+      )
+      .subscribe({
+
+        next: (empleado) => {
+
+          // Evitar utilizar una respuesta anterior
+          if (!this.mostrarFormulario ||
+              Number(controlNomina.value) !== nomina) {
+            return;
+          }
+
+          this.empleadoEncontrado = empleado;
+
+          // Recuperar el puesto sin truncarlo
+          const puesto = empleado.Puesto ?? '';
+
+          this.formRegistro.patchValue({
+
+            nombres: '',
+            apellidoPaterno: '',
+            apellidoMaterno: '',
+
+            puesto: puesto.length <= 50
+              ? puesto
+              : ''
+
+          });
+
+        },
+
+        error: (err) => {
+
+          if (!this.mostrarFormulario ||
+              Number(controlNomina.value) !== nomina) {
+            return;
+          }
+
+          this.errorRegistro =
+            err.error?.message ||
+            'No fue posible encontrar al empleado.';
+
+        }
+
+      });
+
+  }
+
+  // =====================================
+  // REGISTRAR USUARIO
+  // =====================================
+
+  registrarUsuario(): void {
+
+    if (this.guardandoUsuario ||
+        this.buscandoEmpleado) return;
+
+    this.errorRegistro = '';
+
+    if (this.formRegistro.invalid) {
+
+      this.formRegistro.markAllAsTouched();
+
+      this.errorRegistro =
+        'Completa los campos obligatorios.';
+
+      return;
+
+    }
+
+    const datos = this.formRegistro.getRawValue();
+
+    const nomina = Number(datos.nomina);
+
+    // Verificar que se haya consultado al empleado
+    if (!this.empleadoEncontrado ||
+        this.empleadoEncontrado.Nomina !== nomina) {
+
+      this.errorRegistro =
+        'Primero debes buscar y verificar al empleado.';
+
+      return;
+
+    }
+
+    if (datos.password !== datos.confirmarPassword) {
+
+      this.errorRegistro =
+        'Las contraseñas no coinciden.';
+
+      return;
+
+    }
+
+    // Comprobar duplicados visibles en el listado
+    const existeUsuario = this.usuarios.some(
+      usuario => usuario.nomina === nomina
+    );
+
+    if (existeUsuario) {
+
+      this.errorRegistro =
+        'El número de nómina ya existe.';
+
+      return;
+
+    }
+
+    const rolId = datos.rol === 'Director'
+      ? 2
+      : datos.rol === 'Gerente'
+        ? 3
+        : 0;
+
+    if (rolId === 0) {
+
+      this.errorRegistro =
+        'Selecciona un rol válido.';
+
+      return;
+
+    }
+
+    const nuevoUsuario: RegistrarUsuarioRequest = {
+
+      NominaId: nomina,
+      Nombres: datos.nombres.trim(),
+      ApellidoPaterno: datos.apellidoPaterno.trim(),
+
+      ApellidoMaterno:
+        datos.apellidoMaterno.trim() || null,
+
+      Puesto:
+        datos.puesto.trim() || null,
+
+      RolId: rolId,
+      PasswordTemporal: datos.password,
+      Activo: datos.activo
+
+    };
+
+    this.guardandoUsuario = true;
+
+    this.usuariosService.registrarUsuario(nuevoUsuario)
+      .pipe(
+        finalize(() => {
+          this.guardandoUsuario = false;
+        })
+      )
+      .subscribe({
+
+        next: () => {
+
+          this.mensajeRegistro =
+            'Usuario registrado correctamente.';
+
+          this.cerrarFormulario();
+
+          this.cargarUsuarios();
+
+        },
+
+        error: (err) => {
+
+          this.errorRegistro =
+            err.error?.message ||
+            'No fue posible registrar al usuario.';
+
+        }
+
+      });
+
+  }
+
 }
