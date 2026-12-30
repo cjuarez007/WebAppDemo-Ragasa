@@ -36,6 +36,19 @@ export interface RegistrarUsuarioRequest {
   Activo: boolean;
 }
 
+export interface EditarUsuarioRequest {
+  Nombres: string;
+  ApellidoPaterno: string;
+  ApellidoMaterno: string | null;
+  Puesto: string | null;
+  RolId: number;
+}
+
+export interface EditarUsuarioRes {
+  success: boolean;
+  message: string;
+}
+
 // Respuesta del registro
 export interface RegistroUsuarioRes {
   success: boolean;
@@ -119,6 +132,31 @@ public obtenerHistorial(): Observable<AuditoriaUsuarioRes[]> {
   return this.http.get<AuditoriaUsuarioRes[]>(
     `${this.api}/historial`,
     { withCredentials: true }
+  );
+
+}
+
+// Editar usuario
+public editarUsuario(
+  usuarioId: number,
+  datos: EditarUsuarioRequest
+): Observable<EditarUsuarioRes> {
+
+  return this.authService.obtenerCsrf().pipe(
+
+    switchMap(token =>
+      this.http.put<EditarUsuarioRes>(
+        `${this.api}/${usuarioId}`,
+        datos,
+        {
+          withCredentials: true,
+          headers: {
+            'X-XSRF-TOKEN': token
+          }
+        }
+      )
+    )
+
   );
 
 }

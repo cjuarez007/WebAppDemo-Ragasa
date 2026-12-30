@@ -160,10 +160,18 @@
               </span>
             </td>
 
-            <td class="actions">
-              <button disabled>Editar</button>
-              <button disabled>Restablecer</button>
-            </td>
+<td class="actions">
+
+  <button
+    type="button"
+    (click)="abrirEdicion(usuario)">
+
+    <i class="pi pi-pencil"></i>
+    Editar
+
+  </button>
+
+</td>
 
           </tr>
 
@@ -635,5 +643,177 @@
     </button>
 
   </div>
+
+</p-dialog>
+
+<p-dialog
+  header="Editar usuario"
+  [(visible)]="mostrarEdicion"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [closable]="!guardandoEdicion"
+  [closeOnEscape]="!guardandoEdicion"
+  [dismissableMask]="false"
+  [style]="{ width: '650px' }"
+  [breakpoints]="{ '700px': '95vw' }"
+  (onHide)="cerrarEdicion()">
+
+  <form
+    [formGroup]="formEdicion"
+    (ngSubmit)="guardarEdicion()">
+
+    <div class="form-grid">
+
+      <!-- Nómina de solo lectura -->
+
+      <div class="form-field full-width">
+
+        <label for="editarNomina">
+          Número de nómina
+        </label>
+
+        <input
+          id="editarNomina"
+          type="text"
+          [value]="usuarioEditando?.nomina ?? ''"
+          class="readonly-input"
+          readonly>
+
+        <small class="readonly-info">
+          <i class="pi pi-lock"></i>
+          El número de nómina no puede modificarse.
+        </small>
+
+      </div>
+
+      <!-- Nombres -->
+
+      <div class="form-field full-width">
+
+        <label for="editarNombres">
+          Nombre(s) *
+        </label>
+
+        <input
+          id="editarNombres"
+          type="text"
+          formControlName="nombres">
+
+      </div>
+
+      <!-- Apellidos -->
+
+      <div class="form-field">
+
+        <label for="editarApellidoPaterno">
+          Apellido paterno *
+        </label>
+
+        <input
+          id="editarApellidoPaterno"
+          type="text"
+          formControlName="apellidoPaterno">
+
+      </div>
+
+      <div class="form-field">
+
+        <label for="editarApellidoMaterno">
+          Apellido materno
+        </label>
+
+        <input
+          id="editarApellidoMaterno"
+          type="text"
+          formControlName="apellidoMaterno">
+
+      </div>
+
+      <!-- Puesto -->
+
+      <div class="form-field full-width">
+
+        <label for="editarPuesto">
+          Puesto
+        </label>
+
+        <input
+          id="editarPuesto"
+          type="text"
+          formControlName="puesto">
+
+      </div>
+
+      <!-- Rol -->
+
+      <div class="form-field full-width">
+
+        <label for="editarRol">
+          Rol *
+        </label>
+
+        <select
+          id="editarRol"
+          formControlName="rolId">
+
+          <option [ngValue]="1">Administrador</option>
+          <option [ngValue]="2">Director</option>
+          <option [ngValue]="3">Gerente</option>
+
+        </select>
+
+      </div>
+
+    </div>
+
+    <!-- Mensaje informativo -->
+
+    <div class="password-info">
+
+      Esta operación no modifica la contraseña
+      ni el estado de la cuenta.
+
+    </div>
+
+    <!-- Errores -->
+
+    <div
+      *ngIf="errorEdicion"
+      class="error-message"
+      role="alert">
+
+      {{ errorEdicion }}
+
+    </div>
+
+    <!-- Acciones -->
+
+    <div class="form-actions">
+
+      <button
+        type="button"
+        class="btn-secondary"
+        [disabled]="guardandoEdicion"
+        (click)="cerrarEdicion()">
+
+        Cancelar
+
+      </button>
+
+      <button
+        type="submit"
+        class="btn-primary"
+        [disabled]="guardandoEdicion">
+
+        {{ guardandoEdicion
+          ? 'Guardando...'
+          : 'Guardar cambios' }}
+
+      </button>
+
+    </div>
+
+  </form>
 
 </p-dialog>

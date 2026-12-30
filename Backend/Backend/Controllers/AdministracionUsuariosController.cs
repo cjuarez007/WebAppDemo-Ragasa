@@ -445,6 +445,187 @@ try
             });
         }
 
+        // ==========================================
+        // EDITAR USUARIO
+        // ==========================================
+
+[HttpPut("{id:int}")]
+[ValidateAntiForgeryToken]
+public async Task<IActionResult> EditarUsuario(
+    int id,
+    [FromBody] EditarUsuarioRequest model)
+{
+    // Iniciar transacción para proteger la edición
+    await using var transaccion =
+        await _context.Database.BeginTransactionAsync(
+            System.Data.IsolationLevel.Serializable);
+
+    // Validar permisos del administrador
+    if (!await AdministradorAutorizadoAsync())
+    {
+        return Forbid();
+    }
+
+    // Identificar al administrador autenticado
+    var identificador = User.FindFirstValue(
+        ClaimTypes.NameIdentifier);
+
+    if (!int.TryParse(identificador, out int administradorId))
+    {
+        return Unauthorized();
+    }
+
+    // Validar campos obligatorios
+    if (string.IsNullOrWhiteSpace(model.Nombres) ||
+        string.IsNullOrWhiteSpace(model.ApellidoPaterno))
+    {
+        return BadRequest(new
+        {
+            message = "Completa los campos obligatorios."
+        });
+    }
+
+    // Validar longitud
+    if (model.Nombres.Trim().Length > 50 ||
+        model.ApellidoPaterno.Trim().Length > 50 ||
+        (model.ApellidoMaterno?.Trim().Length ?? 0) > 50 ||
+        (model.Puesto?.Trim().Length ?? 0) > 50)
+    {
+        return BadRequest(new
+        {
+            message = "Los campos no deben superar los 50 caracteres."
+        });
+    }
+
+    // Validar rol
+    if (model.RolId != 1 &&
+        model.RolId != 2 &&
+        model.RolId != 3)
+    {
+        return BadRequest(new
+        {
+            message = "El rol seleccionado no es válido."
+        });
+    }
+
+    // Buscar usuario por su identificador interno
+    var usuario = await _context.Usuarios
+        .FirstOrDefaultAsync(u => u.UsuarioId == id);
+
+    if (usuario == null)
+    {
+        return NotFound(new
+        {
+            message = "El usuario no existe."
+        });
+    }
+
+    // Evitar que un administrador cambie su propio rol
+    if (usuario.UsuarioId == administradorId &&
+        usuario.RolId != model.RolId)
+    {
+        return BadRequest(new
+        {
+            message = "No puedes modificar tu propio rol."
+        });
+    }
+
+    // Evitar que el sistema se quede sin administradores activos
+    if (usuario.RolId == 1 &&
+        model.RolId != 1 &&
+        usuario.Activo)
+    {
+        var existeOtroAdministrador =
+            await _context.Usuarios.AnyAsync(u =>
+                u.UsuarioId != usuario.UsuarioId &&
+                u.RolId == 1 &&
+                u.Activo);
+
+        if (!existeOtroAdministrador)
+        {
+            return Conflict(new
+            {
+                message = "Debe existir al menos un administrador activo."
+            });
+        }
+    }
+
+    // Preparar los nuevos datos
+    var nombres = model.Nombres.Trim();
+    var apellidoPaterno = model.ApellidoPaterno.Trim();
+
+    var apellidoMaterno =
+        string.IsNullOrWhiteSpace(model.ApellidoMaterno)
+            ? null
+            : model.ApellidoMaterno.Trim();
+
+    var puesto =
+        string.IsNullOrWhiteSpace(model.Puesto)
+            ? null
+            : model.Puesto.Trim();
+
+    // Identificar campos modificados
+    var cambios = new List<string>();
+
+    if (usuario.Nombres != nombres)
+        cambios.Add("Nombres");
+
+    if (usuario.ApellidoPaterno != apellidoPaterno)
+        cambios.Add("Apellido paterno");
+
+    if (usuario.ApellidoMaterno != apellidoMaterno)
+        cambios.Add("Apellido materno");
+
+    if (usuario.Puesto != puesto)
+        cambios.Add("Puesto");
+
+    if (usuario.RolId != model.RolId)
+        cambios.Add("Rol");
+
+    // Evitar registrar movimientos sin modificaciones
+    if (cambios.Count == 0)
+    {
+        return Ok(new
+        {
+            success = true,
+            message = "No se realizaron modificaciones."
+        });
+    }
+
+    // Actualizar datos
+    usuario.Nombres = nombres;
+    usuario.ApellidoPaterno = apellidoPaterno;
+    usuario.ApellidoMaterno = apellidoMaterno;
+    usuario.Puesto = puesto;
+    usuario.RolId = model.RolId;
+
+    // Registrar movimiento de auditoría
+    var auditoria = new AuditoriaUsuario
+    {
+        UsuarioActorId = administradorId,
+
+        UsuarioObjetivoId = usuario.UsuarioId,
+
+        Accion = "EDICION",
+
+        Detalle = "Campos modificados: " +
+                  string.Join(", ", cambios)
+    };
+
+    _context.AuditoriaUsuarios.Add(auditoria);
+
+    // Guardar edición y auditoría
+    await _context.SaveChangesAsync();
+
+    await transaccion.CommitAsync();
+
+    return Ok(new
+    {
+        success = true,
+        message = "Usuario actualizado correctamente."
+    });
+}
+
     }
 
     // ==========================================
@@ -468,5 +649,18 @@ try
         public string PasswordTemporal { get; set; } = string.Empty;
 
         public bool Activo { get; set; } = true;
+    }
+
+    public class EditarUsuarioRequest
+    {
+        public string Nombres { get; set; } = string.Empty;
+
+        public string ApellidoPaterno { get; set; } = string.Empty;
+
+        public string? ApellidoMaterno { get; set; }
+
+        public string? Puesto { get; set; }
+
+        public int RolId { get; set; }
     }
 }

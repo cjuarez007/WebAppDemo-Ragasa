@@ -489,3 +489,19 @@ tbody tr:hover {
   }
 
 }
+
+/* Campos de solo lectura */
+
+.readonly-input {
+  background-color: #f1f3f5;
+  color: #667085;
+  cursor: not-allowed;
+}
+
+.readonly-info {
+  color: #667085;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

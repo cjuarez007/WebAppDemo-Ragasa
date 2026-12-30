@@ -13,17 +13,23 @@ import {
   UsuariosService,
   EmpleadoAdmin,
   RegistrarUsuarioRequest,
-  AuditoriaUsuarioRes
+  AuditoriaUsuarioRes,
+  EditarUsuarioRequest
 } from '../../services/usuarios.service';
 
 interface UsuarioVista {
   usuarioId: number;
   nomina: number;
   nombre: string;
+  nombres: string;
   puesto: string;
   rol: string;
   activo: boolean;
   requiereCambioPassword: boolean;
+  apellidoPaterno: string;
+  apellidoMaterno: string | null;
+  puestoOriginal: string | null;
+  rolId: number;
 }
 
 @Component({
@@ -53,6 +59,13 @@ export class UsuariosComponent implements OnInit {
   errorHistorial = '';
 
 historial: AuditoriaUsuarioRes[] = [];
+
+  // Edición de usuarios
+  mostrarEdicion = false;
+  guardandoEdicion = false;
+  errorEdicion = '';
+
+usuarioEditando: UsuarioVista | null = null;
 
   // Filtros
   busqueda = '';
@@ -196,6 +209,11 @@ Validators.pattern(
           this.usuarios = res.map(usuario => ({
 
             usuarioId: usuario.UsuarioId,
+            nombres: usuario.Nombres,
+            apellidoPaterno: usuario.ApellidoPaterno,
+            apellidoMaterno: usuario.ApellidoMaterno,
+            puestoOriginal: usuario.Puesto,
+            rolId: usuario.RolId,
 
             nomina: usuario.NominaId,
 
@@ -297,6 +315,35 @@ abrirFormulario(): void {
   this.mostrarFormulario = true;
 
 }
+formEdicion = this.fb.nonNullable.group({
+
+  nombres: ['', [
+    Validators.required,
+    Validators.maxLength(50),
+    Validators.pattern(/\S/)
+  ]],
+
+  apellidoPaterno: ['', [
+    Validators.required,
+    Validators.maxLength(50),
+    Validators.pattern(/\S/)
+  ]],
+
+  apellidoMaterno: ['', [
+    Validators.maxLength(50)
+  ]],
+
+  puesto: ['', [
+    Validators.maxLength(50)
+  ]],
+
+  rolId: [0, [
+    Validators.required,
+    Validators.min(1),
+    Validators.max(3)
+  ]]
+
+});
 
 cerrarFormulario(): void {
 
@@ -630,6 +677,122 @@ public cargarHistorial(): void {
 public cerrarHistorial(): void {
 
   this.mostrarHistorial = false;
+
+}
+
+// =====================================
+// EDICIÓN DE USUARIOS
+// =====================================
+
+public abrirEdicion(usuario: UsuarioVista): void {
+
+  if (this.guardandoEdicion) return;
+
+  this.usuarioEditando = usuario;
+  this.errorEdicion = '';
+  this.mensajeRegistro = '';
+
+  this.formEdicion.reset({
+
+    nombres: usuario.nombres,
+
+    apellidoPaterno: usuario.apellidoPaterno,
+
+    apellidoMaterno: usuario.apellidoMaterno ?? '',
+
+    puesto: usuario.puestoOriginal ?? '',
+
+    rolId: usuario.rolId
+
+  });
+
+  this.mostrarEdicion = true;
+
+}
+
+public cerrarEdicion(): void {
+
+  this.mostrarEdicion = false;
+  this.usuarioEditando = null;
+  this.errorEdicion = '';
+  this.formEdicion.reset();
+
+}
+
+public guardarEdicion(): void {
+
+  if (this.guardandoEdicion ||
+      !this.usuarioEditando) return;
+
+  this.errorEdicion = '';
+
+  if (this.formEdicion.invalid) {
+
+    this.formEdicion.markAllAsTouched();
+
+    this.errorEdicion =
+      'Completa los campos obligatorios y verifica los datos.';
+
+    return;
+
+  }
+
+  const datos = this.formEdicion.getRawValue();
+
+  const usuarioId = this.usuarioEditando.usuarioId;
+
+  const usuarioActualizado: EditarUsuarioRequest = {
+
+    Nombres: datos.nombres.trim(),
+
+    ApellidoPaterno: datos.apellidoPaterno.trim(),
+
+    ApellidoMaterno:
+      datos.apellidoMaterno.trim() || null,
+
+    Puesto:
+      datos.puesto.trim() || null,
+
+    RolId: datos.rolId
+
+  };
+
+  this.guardandoEdicion = true;
+
+  this.usuariosService.editarUsuario(
+    usuarioId,
+    usuarioActualizado
+  )
+  .pipe(
+
+    takeUntilDestroyed(this.destroyRef),
+
+    finalize(() => {
+      this.guardandoEdicion = false;
+    })
+
+  )
+  .subscribe({
+
+    next: (res) => {
+
+      this.mensajeRegistro = res.message;
+
+      this.cerrarEdicion();
+
+      this.cargarUsuarios();
+
+    },
+
+    error: (err) => {
+
+      this.errorEdicion =
+        err.error?.message ||
+        'No fue posible actualizar el usuario.';
+
+    }
+
+  });
 
 }
 
