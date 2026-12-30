@@ -26,4 +26,6 @@ public partial class Usuario
     public bool Activo { get; set; } = true;
 
     public bool RequiereCambioPassword { get; set; } = true;
+
+    public Guid SelloSesion { get; set; }
 }

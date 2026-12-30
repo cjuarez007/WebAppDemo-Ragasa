@@ -597,7 +597,12 @@ public async Task<IActionResult> EditarUsuario(
     usuario.ApellidoPaterno = apellidoPaterno;
     usuario.ApellidoMaterno = apellidoMaterno;
     usuario.Puesto = puesto;
-    usuario.RolId = model.RolId;
+    if (usuario.RolId != model.RolId)
+{
+    usuario.SelloSesion = Guid.NewGuid();
+}
+
+usuario.RolId = model.RolId;
 
     // Registrar movimiento de auditoría
     var auditoria = new AuditoriaUsuario
@@ -624,6 +629,137 @@ public async Task<IActionResult> EditarUsuario(
         success = true,
         message = "Usuario actualizado correctamente."
     });
+}
+
+[HttpPut("{id:int}/estado")]
+[ValidateAntiForgeryToken]
+public async Task<IActionResult> CambiarEstadoUsuario(
+    int id,
+    [FromBody] CambiarEstadoUsuarioRequest model)
+{
+    // Iniciar transacción
+    await using var transaccion =
+        await _context.Database.BeginTransactionAsync(
+            System.Data.IsolationLevel.Serializable);
+
+    // Validar permisos administrativos
+    if (!await AdministradorAutorizadoAsync())
+    {
+        return Forbid();
+    }
+
+    // Identificar al administrador autenticado
+    var identificador = User.FindFirstValue(
+        ClaimTypes.NameIdentifier);
+
+    if (!int.TryParse(identificador, out int administradorId))
+    {
+        return Unauthorized();
+    }
+
+    // Validar que se proporcione un estado
+    if (!model.Activo.HasValue)
+    {
+        return BadRequest(new
+        {
+            message = "Debes proporcionar un estado válido."
+        });
+    }
+
+    bool nuevoEstado = model.Activo.Value;
+
+    // Buscar usuario
+    var usuario = await _context.Usuarios
+        .FirstOrDefaultAsync(u => u.UsuarioId == id);
+
+    if (usuario == null)
+    {
+        return NotFound(new
+        {
+            message = "El usuario no existe."
+        });
+    }
+
+    // Evitar operaciones innecesarias
+    if (usuario.Activo == nuevoEstado)
+    {
+        return Ok(new
+        {
+            success = true,
+            message = "El usuario ya tiene el estado solicitado."
+        });
+    }
+
+    // Impedir que el administrador desactive su propia cuenta
+    if (!nuevoEstado &&
+        usuario.UsuarioId == administradorId)
+    {
+        return BadRequest(new
+        {
+            message = "No puedes desactivar tu propia cuenta."
+        });
+    }
+
+    // Proteger al último administrador activo
+    if (!nuevoEstado && usuario.RolId == 1)
+    {
+        var existeOtroAdministrador =
+            await _context.Usuarios.AnyAsync(u =>
+                u.UsuarioId != usuario.UsuarioId &&
+                u.RolId == 1 &&
+                u.Activo);
+
+        if (!existeOtroAdministrador)
+        {
+            return Conflict(new
+            {
+                message = "Debe existir al menos un administrador activo."
+            });
+        }
+    }
+
+    // Actualizar estado
+    usuario.Activo = nuevoEstado;
+
+    // Invalidar sesiones anteriores
+    usuario.SelloSesion = Guid.NewGuid();
+
+    // Registrar auditoría
+    var auditoria = new AuditoriaUsuario
+    {
+        UsuarioActorId = administradorId,
+
+        UsuarioObjetivoId = usuario.UsuarioId,
+
+        Accion = nuevoEstado
+            ? "REACTIVACION"
+            : "DESACTIVACION",
+
+        Detalle = nuevoEstado
+            ? "Cuenta reactivada por un administrador."
+            : "Cuenta desactivada por un administrador."
+    };
+
+    _context.AuditoriaUsuarios.Add(auditoria);
+
+    // Guardar cambios y auditoría
+    await _context.SaveChangesAsync();
+
+    await transaccion.CommitAsync();
+
+    return Ok(new
+    {
+        success = true,
+
+        message = nuevoEstado
+            ? "Usuario reactivado correctamente."
+            : "Usuario desactivado correctamente."
+    });
+}
+
+public class CambiarEstadoUsuarioRequest
+{
+    public bool? Activo { get; set; }
 }
 
     }

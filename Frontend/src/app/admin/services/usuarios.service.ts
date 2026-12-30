@@ -49,6 +49,11 @@ export interface EditarUsuarioRes {
   message: string;
 }
 
+export interface CambiarEstadoUsuarioRes {
+  success: boolean;
+  message: string;
+}
+
 // Respuesta del registro
 export interface RegistroUsuarioRes {
   success: boolean;
@@ -148,6 +153,32 @@ public editarUsuario(
       this.http.put<EditarUsuarioRes>(
         `${this.api}/${usuarioId}`,
         datos,
+        {
+          withCredentials: true,
+          headers: {
+            'X-XSRF-TOKEN': token
+          }
+        }
+      )
+
+      
+    )
+
+  );
+
+}
+
+public cambiarEstadoUsuario(
+  usuarioId: number,
+  activo: boolean
+): Observable<CambiarEstadoUsuarioRes> {
+
+  return this.authService.obtenerCsrf().pipe(
+
+    switchMap(token =>
+      this.http.put<CambiarEstadoUsuarioRes>(
+        `${this.api}/${usuarioId}/estado`,
+        { Activo: activo },
         {
           withCredentials: true,
           headers: {

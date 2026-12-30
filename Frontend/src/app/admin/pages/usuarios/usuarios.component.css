@@ -505,3 +505,89 @@ tbody tr:hover {
   align-items: center;
   gap: 6px;
 }
+
+/* Acciones de activación y desactivación */
+
+.actions .btn-estado,
+.btn-confirmar-estado {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 12px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.actions .btn-desactivar,
+.btn-confirmar-estado.btn-desactivar {
+  background-color: #fef2f2;
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+
+.actions .btn-desactivar:hover,
+.btn-confirmar-estado.btn-desactivar:hover {
+  background-color: #fee2e2;
+}
+
+.actions .btn-reactivar,
+.btn-confirmar-estado.btn-reactivar {
+  background-color: #eaf5ee;
+  color: #056344;
+  border-color: #bbdfc7;
+}
+
+.actions .btn-reactivar:hover,
+.btn-confirmar-estado.btn-reactivar:hover {
+  background-color: #d5ebdf;
+}
+
+.btn-confirmar-estado:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.confirmacion-estado {
+  text-align: center;
+  padding: 10px 0 20px;
+}
+
+.icono-estado {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 60px;
+  margin: 0 auto 18px;
+  border-radius: 50%;
+  font-size: 26px;
+}
+
+.icono-desactivar {
+  background-color: #fef2f2;
+  color: #b91c1c;
+}
+
+.icono-reactivar {
+  background-color: #eaf5ee;
+  color: #056344;
+}
+
+.datos-estado {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background-color: #f4f6f8;
+  padding: 16px;
+  border-radius: 8px;
+  margin: 18px 0;
+}
+
+.confirmacion-estado p {
+  color: #667085;
+  line-height: 1.5;
+}

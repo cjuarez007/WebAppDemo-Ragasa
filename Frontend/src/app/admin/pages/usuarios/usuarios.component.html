@@ -171,6 +171,23 @@
 
   </button>
 
+  <button
+  type="button"
+  class="btn-estado"
+  [class.btn-desactivar]="usuario.activo"
+  [class.btn-reactivar]="!usuario.activo"
+  (click)="abrirCambioEstado(usuario)">
+
+  <i
+    class="pi"
+    [class.pi-user-minus]="usuario.activo"
+    [class.pi-user-plus]="!usuario.activo">
+  </i>
+
+  {{ usuario.activo ? 'Desactivar' : 'Reactivar' }}
+
+</button>
+
 </td>
 
           </tr>
@@ -815,5 +832,101 @@
     </div>
 
   </form>
+
+</p-dialog>
+
+<p-dialog
+  header="Cambiar estado del usuario"
+  [(visible)]="mostrarCambioEstado"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [closable]="!guardandoEstado"
+  [closeOnEscape]="!guardandoEstado"
+  [style]="{ width: '480px' }"
+  [breakpoints]="{ '550px': '95vw' }"
+  (onHide)="cerrarCambioEstado()">
+
+  <ng-container *ngIf="usuarioCambioEstado as usuario">
+
+    <div class="confirmacion-estado">
+
+      <div
+        class="icono-estado"
+        [class.icono-desactivar]="usuario.activo"
+        [class.icono-reactivar]="!usuario.activo">
+
+        <i
+          class="pi"
+          [class.pi-exclamation-triangle]="usuario.activo"
+          [class.pi-check-circle]="!usuario.activo">
+        </i>
+
+      </div>
+
+      <h3>
+        ¿Deseas {{ usuario.activo
+          ? 'desactivar'
+          : 'reactivar' }} esta cuenta?
+      </h3>
+
+      <div class="datos-estado">
+        <strong>{{ usuario.nombre }}</strong>
+        <span>Nómina: {{ usuario.nomina }}</span>
+        <span>Rol: {{ usuario.rol }}</span>
+      </div>
+
+      <p *ngIf="usuario.activo">
+        El usuario perderá el acceso al sistema y sus
+        sesiones anteriores serán invalidadas.
+      </p>
+
+      <p *ngIf="!usuario.activo">
+        El usuario podrá iniciar sesión nuevamente
+        con su contraseña actual.
+      </p>
+
+    </div>
+
+    <div
+      *ngIf="errorEstado"
+      class="error-message"
+      role="alert">
+
+      {{ errorEstado }}
+
+    </div>
+
+    <div class="form-actions">
+
+      <button
+        type="button"
+        class="btn-secondary"
+        [disabled]="guardandoEstado"
+        (click)="cerrarCambioEstado()">
+
+        Cancelar
+
+      </button>
+
+      <button
+        type="button"
+        class="btn-confirmar-estado"
+        [class.btn-desactivar]="usuario.activo"
+        [class.btn-reactivar]="!usuario.activo"
+        [disabled]="guardandoEstado"
+        (click)="confirmarCambioEstado()">
+
+        {{ guardandoEstado
+          ? 'Procesando...'
+          : usuario.activo
+            ? 'Desactivar usuario'
+            : 'Reactivar usuario' }}
+
+      </button>
+
+    </div>
+
+  </ng-container>
 
 </p-dialog>

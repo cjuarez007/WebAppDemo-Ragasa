@@ -65,6 +65,13 @@ historial: AuditoriaUsuarioRes[] = [];
   guardandoEdicion = false;
   errorEdicion = '';
 
+  // Activación y desactivación de usuarios
+mostrarCambioEstado: boolean = false;
+guardandoEstado: boolean = false;
+errorEstado: string = '';
+
+usuarioCambioEstado: UsuarioVista | null = null;
+
 usuarioEditando: UsuarioVista | null = null;
 
   // Filtros
@@ -795,5 +802,72 @@ public guardarEdicion(): void {
   });
 
 }
+
+abrirCambioEstado(usuario: UsuarioVista): void {
+
+  this.usuarioCambioEstado = usuario;
+  this.errorEstado = '';
+  this.mensajeRegistro = '';
+  this.mostrarCambioEstado = true;
+
+}
+
+cerrarCambioEstado(): void {
+
+  if (this.guardandoEstado) return;
+
+  this.mostrarCambioEstado = false;
+  this.usuarioCambioEstado = null;
+  this.errorEstado = '';
+
+}
+
+confirmarCambioEstado(): void {
+
+  if (this.guardandoEstado ||
+      !this.usuarioCambioEstado) return;
+
+  this.errorEstado = '';
+
+  const usuario = this.usuarioCambioEstado;
+  const nuevoEstado = !usuario.activo;
+
+  this.guardandoEstado = true;
+
+  this.usuariosService.cambiarEstadoUsuario(
+    usuario.usuarioId,
+    nuevoEstado
+  )
+  .pipe(
+    finalize(() => {
+      this.guardandoEstado = false;
+    })
+  )
+  .subscribe({
+
+    next: (res) => {
+
+      this.mensajeRegistro = res.message;
+
+      this.mostrarCambioEstado = false;
+      this.usuarioCambioEstado = null;
+
+      this.cargarUsuarios();
+
+    },
+
+    error: (err) => {
+
+      this.errorEstado =
+        err.error?.message ||
+        'No fue posible cambiar el estado del usuario.';
+
+    }
+
+  });
+
+}
+
+
 
 }

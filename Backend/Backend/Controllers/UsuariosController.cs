@@ -141,9 +141,11 @@ var claims = new List<Claim>
         ClaimTypes.Role,
         rol),
 
-    new Claim(
-        VersionSesion.NombreClaim,
-        VersionSesion.DesdeHash(usuario.PasswordHash))
+new Claim(
+    VersionSesion.NombreClaim,
+    VersionSesion.DesdeHash(
+        usuario.PasswordHash,
+        usuario.SelloSesion))
 };
 
 var identidad = new ClaimsIdentity(

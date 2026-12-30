@@ -70,7 +70,8 @@ options.Events.OnValidatePrincipal = async context =>
         {
             u.Activo,
             u.RolId,
-            u.PasswordHash
+            u.PasswordHash,
+            u.SelloSesion
         })
         .FirstOrDefaultAsync();
 
@@ -90,7 +91,9 @@ options.Events.OnValidatePrincipal = async context =>
         string.Equals(
             context.Principal?.FindFirstValue(
                 VersionSesion.NombreClaim),
-            VersionSesion.DesdeHash(usuario.PasswordHash),
+            VersionSesion.DesdeHash(
+    usuario.PasswordHash,
+    usuario.SelloSesion),
             StringComparison.Ordinal);
 
     // Invalidar la sesión cuando corresponda

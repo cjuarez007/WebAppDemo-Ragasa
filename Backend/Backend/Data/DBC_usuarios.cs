@@ -65,6 +65,10 @@ public partial class DBC_usuarios : DbContext
 
             entity.Property(e => e.RequiereCambioPassword)
                 .HasColumnName("requiere_cambio_password");
+
+                entity.Property(e => e.SelloSesion)
+                .HasColumnName("sello_sesion")
+                .HasDefaultValueSql("NEWID()");
         });
 
         modelBuilder.Entity<AuditoriaUsuario>(entity =>
