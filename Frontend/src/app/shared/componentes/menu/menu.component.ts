@@ -95,6 +95,17 @@ ngOnInit(): void {
 
       }
 
+      // Perfil personal disponible para los tres roles
+if ([1, 2, 3].includes(rol)) {
+
+  opciones.push({
+    label: 'Mi perfil',
+    icon: 'pi pi-user',
+    routerLink: ['/main/perfil']
+  });
+
+}
+
       opciones.push(cerrarSesion);
 
       this.items = opciones;

@@ -12,17 +12,24 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   UsuariosService,
   EmpleadoAdmin,
-  RegistrarUsuarioRequest
+  RegistrarUsuarioRequest,
+  AuditoriaUsuarioRes,
+  EditarUsuarioRequest
 } from '../../services/usuarios.service';
 
 interface UsuarioVista {
   usuarioId: number;
   nomina: number;
   nombre: string;
+  nombres: string;
   puesto: string;
   rol: string;
   activo: boolean;
   requiereCambioPassword: boolean;
+  apellidoPaterno: string;
+  apellidoMaterno: string | null;
+  puestoOriginal: string | null;
+  rolId: number;
 }
 
 @Component({
@@ -45,6 +52,27 @@ export class UsuariosComponent implements OnInit {
   errorCarga = '';
   errorRegistro = '';
   mensajeRegistro = '';
+
+  // Historial administrativo
+  mostrarHistorial = false;
+  cargandoHistorial = false;
+  errorHistorial = '';
+
+historial: AuditoriaUsuarioRes[] = [];
+
+  // Edición de usuarios
+  mostrarEdicion = false;
+  guardandoEdicion = false;
+  errorEdicion = '';
+
+  // Activación y desactivación de usuarios
+mostrarCambioEstado: boolean = false;
+guardandoEstado: boolean = false;
+errorEstado: string = '';
+
+usuarioCambioEstado: UsuarioVista | null = null;
+
+usuarioEditando: UsuarioVista | null = null;
 
   // Filtros
   busqueda = '';
@@ -95,16 +123,16 @@ export class UsuariosComponent implements OnInit {
 
     rol: ['', [
       Validators.required,
-      Validators.pattern(/^(Director|Gerente)$/)
+      Validators.pattern(/^(Administrador|Director|Gerente)$/)
     ]],
 
     password: ['', [
     Validators.required,
     Validators.minLength(8),
     Validators.maxLength(128),
-    Validators.pattern(
-    /^(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[-*?!@#$\/(){}=.,;:])[A-Za-z0-9\-*?!@#$\/(){}=.,;:]+$/
-    )
+Validators.pattern(
+  /^(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[-_*?!@#$\/(){}=.,;:])[A-Za-z0-9\-_*?!@#$\/(){}=.,;:]+$/
+)
   ]],
 
     confirmarPassword: ['', [
@@ -188,6 +216,11 @@ export class UsuariosComponent implements OnInit {
           this.usuarios = res.map(usuario => ({
 
             usuarioId: usuario.UsuarioId,
+            nombres: usuario.Nombres,
+            apellidoPaterno: usuario.ApellidoPaterno,
+            apellidoMaterno: usuario.ApellidoMaterno,
+            puestoOriginal: usuario.Puesto,
+            rolId: usuario.RolId,
 
             nomina: usuario.NominaId,
 
@@ -289,6 +322,35 @@ abrirFormulario(): void {
   this.mostrarFormulario = true;
 
 }
+formEdicion = this.fb.nonNullable.group({
+
+  nombres: ['', [
+    Validators.required,
+    Validators.maxLength(50),
+    Validators.pattern(/\S/)
+  ]],
+
+  apellidoPaterno: ['', [
+    Validators.required,
+    Validators.maxLength(50),
+    Validators.pattern(/\S/)
+  ]],
+
+  apellidoMaterno: ['', [
+    Validators.maxLength(50)
+  ]],
+
+  puesto: ['', [
+    Validators.maxLength(50)
+  ]],
+
+  rolId: [0, [
+    Validators.required,
+    Validators.min(1),
+    Validators.max(3)
+  ]]
+
+});
 
 cerrarFormulario(): void {
 
@@ -428,16 +490,30 @@ buscarEmpleado(): void {
 
     this.errorRegistro = '';
 
-    if (this.formRegistro.invalid) {
+if (this.formRegistro.invalid) {
 
-      this.formRegistro.markAllAsTouched();
+  this.formRegistro.markAllAsTouched();
 
-      this.errorRegistro =
-        'Completa los campos obligatorios.';
+  const camposInvalidos = Object.entries(
+    this.formRegistro.controls
+  )
+  .filter(([_, control]) => control.invalid)
+  .map(([nombre, control]) => {
 
-      return;
+    const errores = Object.keys(
+      control.errors ?? {}
+    ).join(', ');
 
-    }
+    return `${nombre} (${errores})`;
+
+  });
+
+  this.errorRegistro =
+    'Verifica los siguientes campos: ' +
+    camposInvalidos.join('; ');
+
+  return;
+}
 
     const datos = this.formRegistro.getRawValue();
 
@@ -475,11 +551,13 @@ if (this.nominaVerificada !== nomina) {
 
     }
 
-    const rolId = datos.rol === 'Director'
-      ? 2
-      : datos.rol === 'Gerente'
-        ? 3
-        : 0;
+const rolId = datos.rol === 'Administrador'
+  ? 1
+  : datos.rol === 'Director'
+    ? 2
+    : datos.rol === 'Gerente'
+      ? 3
+      : 0;
 
     if (rolId === 0) {
 
@@ -542,5 +620,254 @@ if (this.nominaVerificada !== nomina) {
       });
 
   }
+
+  // =====================================
+// HISTORIAL ADMINISTRATIVO
+// =====================================
+
+public abrirHistorial(): void {
+
+  this.mostrarHistorial = true;
+
+  this.cargarHistorial();
+
+}
+
+public cargarHistorial(): void {
+
+  if (this.cargandoHistorial) return;
+
+  this.cargandoHistorial = true;
+  this.errorHistorial = '';
+  this.historial = [];
+
+  this.usuariosService.obtenerHistorial()
+    .pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => {
+        this.cargandoHistorial = false;
+      })
+    )
+    .subscribe({
+
+      next: (res) => {
+
+        this.historial = res;
+
+      },
+
+      error: (err) => {
+
+        if (err.status === 401) {
+
+          this.errorHistorial =
+            'No existe una sesión válida.';
+
+        } else if (err.status === 403) {
+
+          this.errorHistorial =
+            'No tienes permisos para consultar el historial.';
+
+        } else {
+
+          this.errorHistorial =
+            'No fue posible consultar el historial.';
+
+        }
+
+      }
+
+    });
+
+}
+
+public cerrarHistorial(): void {
+
+  this.mostrarHistorial = false;
+
+}
+
+// =====================================
+// EDICIÓN DE USUARIOS
+// =====================================
+
+public abrirEdicion(usuario: UsuarioVista): void {
+
+  if (this.guardandoEdicion) return;
+
+  this.usuarioEditando = usuario;
+  this.errorEdicion = '';
+  this.mensajeRegistro = '';
+
+  this.formEdicion.reset({
+
+    nombres: usuario.nombres,
+
+    apellidoPaterno: usuario.apellidoPaterno,
+
+    apellidoMaterno: usuario.apellidoMaterno ?? '',
+
+    puesto: usuario.puestoOriginal ?? '',
+
+    rolId: usuario.rolId
+
+  });
+
+  this.mostrarEdicion = true;
+
+}
+
+public cerrarEdicion(): void {
+
+  this.mostrarEdicion = false;
+  this.usuarioEditando = null;
+  this.errorEdicion = '';
+  this.formEdicion.reset();
+
+}
+
+public guardarEdicion(): void {
+
+  if (this.guardandoEdicion ||
+      !this.usuarioEditando) return;
+
+  this.errorEdicion = '';
+
+  if (this.formEdicion.invalid) {
+
+    this.formEdicion.markAllAsTouched();
+
+    this.errorEdicion =
+      'Completa los campos obligatorios y verifica los datos.';
+
+    return;
+
+  }
+
+  const datos = this.formEdicion.getRawValue();
+
+  const usuarioId = this.usuarioEditando.usuarioId;
+
+  const usuarioActualizado: EditarUsuarioRequest = {
+
+    Nombres: datos.nombres.trim(),
+
+    ApellidoPaterno: datos.apellidoPaterno.trim(),
+
+    ApellidoMaterno:
+      datos.apellidoMaterno.trim() || null,
+
+    Puesto:
+      datos.puesto.trim() || null,
+
+    RolId: datos.rolId
+
+  };
+
+  this.guardandoEdicion = true;
+
+  this.usuariosService.editarUsuario(
+    usuarioId,
+    usuarioActualizado
+  )
+  .pipe(
+
+    takeUntilDestroyed(this.destroyRef),
+
+    finalize(() => {
+      this.guardandoEdicion = false;
+    })
+
+  )
+  .subscribe({
+
+    next: (res) => {
+
+      this.mensajeRegistro = res.message;
+
+      this.cerrarEdicion();
+
+      this.cargarUsuarios();
+
+    },
+
+    error: (err) => {
+
+      this.errorEdicion =
+        err.error?.message ||
+        'No fue posible actualizar el usuario.';
+
+    }
+
+  });
+
+}
+
+abrirCambioEstado(usuario: UsuarioVista): void {
+
+  this.usuarioCambioEstado = usuario;
+  this.errorEstado = '';
+  this.mensajeRegistro = '';
+  this.mostrarCambioEstado = true;
+
+}
+
+cerrarCambioEstado(): void {
+
+  if (this.guardandoEstado) return;
+
+  this.mostrarCambioEstado = false;
+  this.usuarioCambioEstado = null;
+  this.errorEstado = '';
+
+}
+
+confirmarCambioEstado(): void {
+
+  if (this.guardandoEstado ||
+      !this.usuarioCambioEstado) return;
+
+  this.errorEstado = '';
+
+  const usuario = this.usuarioCambioEstado;
+  const nuevoEstado = !usuario.activo;
+
+  this.guardandoEstado = true;
+
+  this.usuariosService.cambiarEstadoUsuario(
+    usuario.usuarioId,
+    nuevoEstado
+  )
+  .pipe(
+    finalize(() => {
+      this.guardandoEstado = false;
+    })
+  )
+  .subscribe({
+
+    next: (res) => {
+
+      this.mensajeRegistro = res.message;
+
+      this.mostrarCambioEstado = false;
+      this.usuarioCambioEstado = null;
+
+      this.cargarUsuarios();
+
+    },
+
+    error: (err) => {
+
+      this.errorEstado =
+        err.error?.message ||
+        'No fue posible cambiar el estado del usuario.';
+
+    }
+
+  });
+
+}
+
+
 
 }

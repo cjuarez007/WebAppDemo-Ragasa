@@ -141,9 +141,11 @@ var claims = new List<Claim>
         ClaimTypes.Role,
         rol),
 
-    new Claim(
-        VersionSesion.NombreClaim,
-        VersionSesion.DesdeHash(usuario.PasswordHash))
+new Claim(
+    VersionSesion.NombreClaim,
+    VersionSesion.DesdeHash(
+        usuario.PasswordHash,
+        usuario.SelloSesion))
 };
 
 var identidad = new ClaimsIdentity(
@@ -275,7 +277,7 @@ if (string.IsNullOrWhiteSpace(model.NuevaPassword) ||
     model.NuevaPassword.Length > 128 ||
     !Regex.IsMatch(
         model.NuevaPassword,
-        @"\A(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])(?=.*[-*?!@#$/(){}=.,;:])[A-Za-z0-9\-*?!@#$/(){}=.,;:]+\z"))
+        @"\A(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])(?=.*[-_*?!@#$/(){}=.,;:])[A-Za-z0-9\-_*?!@#$/(){}=.,;:]+\z"))
 {
     return BadRequest(new
     {
@@ -301,6 +303,16 @@ if (string.IsNullOrWhiteSpace(model.NuevaPassword) ||
     {
         return Unauthorized();
     }
+    // Verificar que la versión de sesión siga vigente
+var versionSesionActual = User.FindFirstValue(
+    VersionSesion.NombreClaim);
+
+if (versionSesionActual != VersionSesion.DesdeHash(
+    usuario.PasswordHash,
+    usuario.SelloSesion))
+{
+    return Unauthorized();
+}
 
     // Verificar la contraseña actual
     var resultado = _passwordHasher.VerifyHashedPassword(
@@ -333,16 +345,21 @@ if (string.IsNullOrWhiteSpace(model.NuevaPassword) ||
 
     // Actualizar únicamente si la cuenta no cambió
     // durante la operación
-    var filasActualizadas = await _context.Usuarios
-        .Where(u =>
-            u.UsuarioId == usuarioId &&
-            u.Activo &&
-            u.RolId == usuario.RolId &&
-            u.PasswordHash == hashAnterior)
-        .ExecuteUpdateAsync(setters => setters
-            .SetProperty(u => u.PasswordHash, nuevoHash)
-            .SetProperty(u => u.Password, (string?)null)
-            .SetProperty(u => u.RequiereCambioPassword, false));
+var selloAnterior = usuario.SelloSesion;
+var nuevoSello = Guid.NewGuid();
+
+var filasActualizadas = await _context.Usuarios
+    .Where(u =>
+        u.UsuarioId == usuarioId &&
+        u.Activo &&
+        u.RolId == usuario.RolId &&
+        u.PasswordHash == hashAnterior &&
+        u.SelloSesion == selloAnterior)
+    .ExecuteUpdateAsync(setters => setters
+        .SetProperty(u => u.PasswordHash, nuevoHash)
+        .SetProperty(u => u.Password, (string?)null)
+        .SetProperty(u => u.RequiereCambioPassword, false)
+        .SetProperty(u => u.SelloSesion, nuevoSello));
 
     if (filasActualizadas != 1)
     {

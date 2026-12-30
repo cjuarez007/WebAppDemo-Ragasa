@@ -36,6 +36,24 @@ export interface RegistrarUsuarioRequest {
   Activo: boolean;
 }
 
+export interface EditarUsuarioRequest {
+  Nombres: string;
+  ApellidoPaterno: string;
+  ApellidoMaterno: string | null;
+  Puesto: string | null;
+  RolId: number;
+}
+
+export interface EditarUsuarioRes {
+  success: boolean;
+  message: string;
+}
+
+export interface CambiarEstadoUsuarioRes {
+  success: boolean;
+  message: string;
+}
+
 // Respuesta del registro
 export interface RegistroUsuarioRes {
   success: boolean;
@@ -43,6 +61,18 @@ export interface RegistroUsuarioRes {
   UsuarioId: number;
   NominaId: number;
   RolId: number;
+}
+
+// Información del historial administrativo
+export interface AuditoriaUsuarioRes {
+  AuditoriaId: number;
+  NominaActor: number;
+  NombreActor: string;
+  NominaObjetivo: number;
+  NombreObjetivo: string;
+  Accion: string;
+  FechaUtc: string;
+  Detalle: string | null;
 }
 
 @Injectable({
@@ -100,5 +130,66 @@ export class UsuariosService {
     );
 
   }
+
+  // Consultar historial administrativo
+public obtenerHistorial(): Observable<AuditoriaUsuarioRes[]> {
+
+  return this.http.get<AuditoriaUsuarioRes[]>(
+    `${this.api}/historial`,
+    { withCredentials: true }
+  );
+
+}
+
+// Editar usuario
+public editarUsuario(
+  usuarioId: number,
+  datos: EditarUsuarioRequest
+): Observable<EditarUsuarioRes> {
+
+  return this.authService.obtenerCsrf().pipe(
+
+    switchMap(token =>
+      this.http.put<EditarUsuarioRes>(
+        `${this.api}/${usuarioId}`,
+        datos,
+        {
+          withCredentials: true,
+          headers: {
+            'X-XSRF-TOKEN': token
+          }
+        }
+      )
+
+
+    )
+
+  );
+
+}
+
+public cambiarEstadoUsuario(
+  usuarioId: number,
+  activo: boolean
+): Observable<CambiarEstadoUsuarioRes> {
+
+  return this.authService.obtenerCsrf().pipe(
+
+    switchMap(token =>
+      this.http.put<CambiarEstadoUsuarioRes>(
+        `${this.api}/${usuarioId}/estado`,
+        { Activo: activo },
+        {
+          withCredentials: true,
+          headers: {
+            'X-XSRF-TOKEN': token
+          }
+        }
+      )
+    )
+
+  );
+
+}
 
 }

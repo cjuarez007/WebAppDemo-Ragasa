@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {
   FormBuilder,
@@ -20,7 +20,8 @@ import { finalize } from 'rxjs';
   templateUrl: './cambiar-password.component.html',
   styleUrl: './cambiar-password.component.css'
 })
-export class CambiarPasswordComponent {
+export class CambiarPasswordComponent implements OnInit {
+  cambioVoluntario: boolean = false;
 
   private fb = inject(FormBuilder);
   private authService = inject(AuthService);
@@ -44,9 +45,9 @@ nuevaPassword: ['', [
   Validators.required,
   Validators.minLength(8),
   Validators.maxLength(128),
-  Validators.pattern(
-    /^(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[-*?!@#$\/(){}=.,;:])[A-Za-z0-9\-*?!@#$\/(){}=.,;:]+$/
-  )
+Validators.pattern(
+  /^(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[-_*?!@#$\/(){}=.,;:])[A-Za-z0-9\-_*?!@#$\/(){}=.,;:]+$/
+)
 ]],
 
     confirmarPassword: ['', [
@@ -54,6 +55,37 @@ nuevaPassword: ['', [
     ]]
 
   });
+
+  ngOnInit(): void {
+
+  this.authService.me().subscribe({
+
+    next: (res) => {
+
+      this.cambioVoluntario =
+        res.success &&
+        !!res.usuario &&
+        res.usuario.RequiereCambioPassword === false;
+
+    },
+
+    error: () => {
+      this.cambioVoluntario = false;
+    }
+
+  });
+
+}
+
+cancelarCambio(): void {
+
+  if (!this.cambioVoluntario || this.guardando) return;
+
+  this.formPassword.reset();
+
+  this.router.navigate(['/main/perfil']);
+
+}
 
   cambiarPassword(): void {
 

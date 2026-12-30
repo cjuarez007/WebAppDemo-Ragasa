@@ -6,15 +6,29 @@
       <p>Gestión de cuentas, roles y permisos del sistema.</p>
     </div>
 
-<button
-  type="button"
-  class="btn-primary"
-  (click)="abrirFormulario()"
-  [disabled]="cargandoUsuarios || !!errorCarga">
+<div class="admin-header-actions">
 
-  + Nuevo usuario
+  <button
+    type="button"
+    class="btn-secondary"
+    (click)="abrirHistorial()">
 
-</button>
+    <i class="pi pi-history"></i>
+    Historial
+
+  </button>
+
+  <button
+    type="button"
+    class="btn-primary"
+    (click)="abrirFormulario()"
+    [disabled]="cargandoUsuarios || !!errorCarga">
+
+    + Nuevo usuario
+
+  </button>
+
+</div>
   </header>
 
     <div *ngIf="mensajeRegistro"
@@ -146,10 +160,35 @@
               </span>
             </td>
 
-            <td class="actions">
-              <button disabled>Editar</button>
-              <button disabled>Restablecer</button>
-            </td>
+<td class="actions">
+
+  <button
+    type="button"
+    (click)="abrirEdicion(usuario)">
+
+    <i class="pi pi-pencil"></i>
+    Editar
+
+  </button>
+
+  <button
+  type="button"
+  class="btn-estado"
+  [class.btn-desactivar]="usuario.activo"
+  [class.btn-reactivar]="!usuario.activo"
+  (click)="abrirCambioEstado(usuario)">
+
+  <i
+    class="pi"
+    [class.pi-user-minus]="usuario.activo"
+    [class.pi-user-plus]="!usuario.activo">
+  </i>
+
+  {{ usuario.activo ? 'Desactivar' : 'Reactivar' }}
+
+</button>
+
+</td>
 
           </tr>
 
@@ -480,5 +519,414 @@
 </div>
 
 </form>
+
+</p-dialog>
+
+<p-dialog
+  header="Historial administrativo"
+  [(visible)]="mostrarHistorial"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [style]="{ width: '1150px' }"
+  [breakpoints]="{ '1200px': '95vw' }"
+  (onHide)="cerrarHistorial()">
+
+  <div class="historial-toolbar">
+
+    <p>
+      Consulta los últimos 100 movimientos administrativos.
+    </p>
+
+    <button
+      type="button"
+      class="btn-secondary"
+      (click)="cargarHistorial()"
+      [disabled]="cargandoHistorial">
+
+      <i class="pi pi-refresh"></i>
+      Actualizar
+
+    </button>
+
+  </div>
+
+  <!-- Estado de carga -->
+
+  <div
+    *ngIf="cargandoHistorial"
+    class="empty-state"
+    role="status">
+
+    <i class="pi pi-spin pi-spinner"></i>
+    Consultando historial...
+
+  </div>
+
+  <!-- Error -->
+
+  <div
+    *ngIf="errorHistorial"
+    class="error-message"
+    role="alert">
+
+    {{ errorHistorial }}
+
+  </div>
+
+  <!-- Tabla de movimientos -->
+
+  <div
+    class="table-container"
+    *ngIf="!cargandoHistorial && !errorHistorial">
+
+    <table class="historial-table">
+
+      <thead>
+        <tr>
+          <th>Administrador</th>
+          <th>Usuario afectado</th>
+          <th>Acción</th>
+          <th>Fecha y hora</th>
+          <th>Detalle</th>
+        </tr>
+      </thead>
+
+      <tbody>
+
+        <tr *ngFor="let movimiento of historial">
+
+          <td>
+            <strong>{{ movimiento.NombreActor }}</strong>
+            <small class="historial-nomina">
+              Nómina: {{ movimiento.NominaActor }}
+            </small>
+          </td>
+
+          <td>
+            <strong>{{ movimiento.NombreObjetivo }}</strong>
+            <small class="historial-nomina">
+              Nómina: {{ movimiento.NominaObjetivo }}
+            </small>
+          </td>
+
+          <td>
+            <span class="history-badge">
+              {{ movimiento.Accion === 'CREACION'
+                ? 'Creación'
+                : movimiento.Accion }}
+            </span>
+          </td>
+
+          <td>
+            {{ movimiento.FechaUtc | date:'dd/MM/yyyy HH:mm:ss' }}
+          </td>
+
+          <td>
+            {{ movimiento.Detalle || 'Sin detalles' }}
+          </td>
+
+        </tr>
+
+        <tr *ngIf="historial.length === 0">
+          <td colspan="5" class="empty-state">
+            No existen movimientos registrados.
+          </td>
+        </tr>
+
+      </tbody>
+
+    </table>
+
+  </div>
+
+  <div class="panel-footer"
+    *ngIf="!cargandoHistorial && !errorHistorial">
+
+    Mostrando {{ historial.length }} movimientos.
+    Hora local del navegador.
+
+  </div>
+
+  <div class="form-actions">
+
+    <button
+      type="button"
+      class="btn-secondary"
+      (click)="cerrarHistorial()">
+
+      Cerrar
+
+    </button>
+
+  </div>
+
+</p-dialog>
+
+<p-dialog
+  header="Editar usuario"
+  [(visible)]="mostrarEdicion"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [closable]="!guardandoEdicion"
+  [closeOnEscape]="!guardandoEdicion"
+  [dismissableMask]="false"
+  [style]="{ width: '650px' }"
+  [breakpoints]="{ '700px': '95vw' }"
+  (onHide)="cerrarEdicion()">
+
+  <form
+    [formGroup]="formEdicion"
+    (ngSubmit)="guardarEdicion()">
+
+    <div class="form-grid">
+
+      <!-- Nómina de solo lectura -->
+
+      <div class="form-field full-width">
+
+        <label for="editarNomina">
+          Número de nómina
+        </label>
+
+        <input
+          id="editarNomina"
+          type="text"
+          [value]="usuarioEditando?.nomina ?? ''"
+          class="readonly-input"
+          readonly>
+
+        <small class="readonly-info">
+          <i class="pi pi-lock"></i>
+          El número de nómina no puede modificarse.
+        </small>
+
+      </div>
+
+      <!-- Nombres -->
+
+      <div class="form-field full-width">
+
+        <label for="editarNombres">
+          Nombre(s) *
+        </label>
+
+        <input
+          id="editarNombres"
+          type="text"
+          formControlName="nombres">
+
+      </div>
+
+      <!-- Apellidos -->
+
+      <div class="form-field">
+
+        <label for="editarApellidoPaterno">
+          Apellido paterno *
+        </label>
+
+        <input
+          id="editarApellidoPaterno"
+          type="text"
+          formControlName="apellidoPaterno">
+
+      </div>
+
+      <div class="form-field">
+
+        <label for="editarApellidoMaterno">
+          Apellido materno
+        </label>
+
+        <input
+          id="editarApellidoMaterno"
+          type="text"
+          formControlName="apellidoMaterno">
+
+      </div>
+
+      <!-- Puesto -->
+
+      <div class="form-field full-width">
+
+        <label for="editarPuesto">
+          Puesto
+        </label>
+
+        <input
+          id="editarPuesto"
+          type="text"
+          formControlName="puesto">
+
+      </div>
+
+      <!-- Rol -->
+
+      <div class="form-field full-width">
+
+        <label for="editarRol">
+          Rol *
+        </label>
+
+        <select
+          id="editarRol"
+          formControlName="rolId">
+
+          <option [ngValue]="1">Administrador</option>
+          <option [ngValue]="2">Director</option>
+          <option [ngValue]="3">Gerente</option>
+
+        </select>
+
+      </div>
+
+    </div>
+
+    <!-- Mensaje informativo -->
+
+    <div class="password-info">
+
+      Esta operación no modifica la contraseña
+      ni el estado de la cuenta.
+
+    </div>
+
+    <!-- Errores -->
+
+    <div
+      *ngIf="errorEdicion"
+      class="error-message"
+      role="alert">
+
+      {{ errorEdicion }}
+
+    </div>
+
+    <!-- Acciones -->
+
+    <div class="form-actions">
+
+      <button
+        type="button"
+        class="btn-secondary"
+        [disabled]="guardandoEdicion"
+        (click)="cerrarEdicion()">
+
+        Cancelar
+
+      </button>
+
+      <button
+        type="submit"
+        class="btn-primary"
+        [disabled]="guardandoEdicion">
+
+        {{ guardandoEdicion
+          ? 'Guardando...'
+          : 'Guardar cambios' }}
+
+      </button>
+
+    </div>
+
+  </form>
+
+</p-dialog>
+
+<p-dialog
+  header="Cambiar estado del usuario"
+  [(visible)]="mostrarCambioEstado"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [closable]="!guardandoEstado"
+  [closeOnEscape]="!guardandoEstado"
+  [style]="{ width: '480px' }"
+  [breakpoints]="{ '550px': '95vw' }"
+  (onHide)="cerrarCambioEstado()">
+
+  <ng-container *ngIf="usuarioCambioEstado as usuario">
+
+    <div class="confirmacion-estado">
+
+      <div
+        class="icono-estado"
+        [class.icono-desactivar]="usuario.activo"
+        [class.icono-reactivar]="!usuario.activo">
+
+        <i
+          class="pi"
+          [class.pi-exclamation-triangle]="usuario.activo"
+          [class.pi-check-circle]="!usuario.activo">
+        </i>
+
+      </div>
+
+      <h3>
+        ¿Deseas {{ usuario.activo
+          ? 'desactivar'
+          : 'reactivar' }} esta cuenta?
+      </h3>
+
+      <div class="datos-estado">
+        <strong>{{ usuario.nombre }}</strong>
+        <span>Nómina: {{ usuario.nomina }}</span>
+        <span>Rol: {{ usuario.rol }}</span>
+      </div>
+
+      <p *ngIf="usuario.activo">
+        El usuario perderá el acceso al sistema y sus
+        sesiones anteriores serán invalidadas.
+      </p>
+
+      <p *ngIf="!usuario.activo">
+        El usuario podrá iniciar sesión nuevamente
+        con su contraseña actual.
+      </p>
+
+    </div>
+
+    <div
+      *ngIf="errorEstado"
+      class="error-message"
+      role="alert">
+
+      {{ errorEstado }}
+
+    </div>
+
+    <div class="form-actions">
+
+      <button
+        type="button"
+        class="btn-secondary"
+        [disabled]="guardandoEstado"
+        (click)="cerrarCambioEstado()">
+
+        Cancelar
+
+      </button>
+
+      <button
+        type="button"
+        class="btn-confirmar-estado"
+        [class.btn-desactivar]="usuario.activo"
+        [class.btn-reactivar]="!usuario.activo"
+        [disabled]="guardandoEstado"
+        (click)="confirmarCambioEstado()">
+
+        {{ guardandoEstado
+          ? 'Procesando...'
+          : usuario.activo
+            ? 'Desactivar usuario'
+            : 'Reactivar usuario' }}
+
+      </button>
+
+    </div>
+
+  </ng-container>
 
 </p-dialog>

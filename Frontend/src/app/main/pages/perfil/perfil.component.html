@@ -1,0 +1,108 @@
+<div class="perfil-container">
+
+  <header class="perfil-header">
+
+    <h1>Mi perfil</h1>
+    <p>Consulta la información de tu cuenta.</p>
+
+  </header>
+
+  <div *ngIf="cargando" role="status">
+    <i class="pi pi-spin pi-spinner"></i>
+    Consultando información...
+  </div>
+
+  <div
+    *ngIf="errorPerfil"
+    class="error-message"
+    role="alert">
+
+    {{ errorPerfil }}
+
+    <button type="button" (click)="cargarPerfil()">
+      Reintentar
+    </button>
+
+  </div>
+
+  <section
+    *ngIf="usuario as perfil"
+    class="perfil-card">
+
+    <div class="perfil-identidad">
+
+      <div class="perfil-avatar">
+        <i class="pi pi-user"></i>
+      </div>
+
+      <div>
+        <h2>{{ nombreCompleto }}</h2>
+        <span>{{ nombreRol }}</span>
+      </div>
+
+    </div>
+
+    <div class="perfil-grid">
+
+      <div class="perfil-field">
+        <label>Número de nómina</label>
+        <span>{{ perfil.NominaId }}</span>
+      </div>
+
+      <div class="perfil-field">
+        <label>Nombre(s)</label>
+        <span>{{ perfil.Nombres }}</span>
+      </div>
+
+      <div class="perfil-field">
+        <label>Apellido paterno</label>
+        <span>{{ perfil.ApellidoPaterno }}</span>
+      </div>
+
+      <div class="perfil-field">
+        <label>Apellido materno</label>
+        <span>
+          {{ perfil.ApellidoMaterno || 'Sin especificar' }}
+        </span>
+      </div>
+
+      <div class="perfil-field">
+        <label>Puesto</label>
+        <span>{{ perfil.Puesto || 'Sin especificar' }}</span>
+      </div>
+
+      <div class="perfil-field">
+        <label>Rol asignado</label>
+        <span>{{ nombreRol }}</span>
+      </div>
+
+    </div>
+
+  </section>
+
+  <section
+  *ngIf="usuario"
+  class="perfil-card seguridad-card">
+
+  <h2>
+    <i class="pi pi-shield"></i>
+    Seguridad de la cuenta
+  </h2>
+
+  <p>
+    Actualiza tu contraseña para mantener protegida
+    tu cuenta.
+  </p>
+
+  <a
+    routerLink="/cambiar-password"
+    class="btn-cambiar-password">
+
+    <i class="pi pi-lock"></i>
+    Cambiar contraseña
+
+  </a>
+
+</section>
+
+</div>

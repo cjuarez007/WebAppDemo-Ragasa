@@ -1,0 +1,147 @@
+:host {
+  display: block;
+}
+
+.perfil-container {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 30px 24px;
+}
+
+.perfil-header {
+  margin-bottom: 28px;
+}
+
+.perfil-header h1 {
+  color: #056344;
+  font-size: 28px;
+  margin-bottom: 8px;
+}
+
+.perfil-header p {
+  color: #667085;
+}
+
+.perfil-card {
+  background: #ffffff;
+  padding: 28px;
+  border: 1px solid #e4e7ec;
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
+  margin-bottom: 24px;
+}
+
+.perfil-identidad {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding-bottom: 24px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid #e4e7ec;
+}
+
+.perfil-avatar {
+  width: 76px;
+  height: 76px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background-color: #e5f2eb;
+  color: #056344;
+  font-size: 32px;
+}
+
+.perfil-identidad h2 {
+  margin: 0 0 8px;
+  color: #344054;
+  font-size: 22px;
+}
+
+.perfil-identidad span {
+  display: inline-block;
+  padding: 5px 12px;
+  border-radius: 20px;
+  background-color: #e5f2eb;
+  color: #056344;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.perfil-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.perfil-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.perfil-field label {
+  color: #667085;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.perfil-field span {
+  padding: 12px;
+  background-color: #f8f9fa;
+  border: 1px solid #e4e7ec;
+  border-radius: 6px;
+  color: #344054;
+  overflow-wrap: anywhere;
+}
+
+.seguridad-card h2 {
+  color: #056344;
+  font-size: 20px;
+  margin-top: 0;
+}
+
+.seguridad-card p {
+  color: #667085;
+  line-height: 1.5;
+}
+
+.btn-cambiar-password {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background-color: #056344;
+  color: #ffffff;
+  padding: 12px 20px;
+  border-radius: 7px;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.btn-cambiar-password:hover {
+  background-color: #034b34;
+}
+
+.error-message {
+  background-color: #fef2f2;
+  color: #b91c1c;
+  padding: 14px;
+  border-radius: 7px;
+}
+
+@media (max-width: 600px) {
+
+  .perfil-container {
+    padding: 16px;
+  }
+
+  .perfil-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .perfil-card {
+    padding: 20px;
+  }
+
+}
