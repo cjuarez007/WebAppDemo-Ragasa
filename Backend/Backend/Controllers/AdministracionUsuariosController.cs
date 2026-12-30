@@ -68,6 +68,15 @@ namespace Backend.Controllers
                 return Forbid();
             }
 
+            // Identificar al administrador que realiza el registro
+var identificador = User.FindFirstValue(
+    ClaimTypes.NameIdentifier);
+
+if (!int.TryParse(identificador, out int administradorId))
+{
+    return Unauthorized();
+}
+
             var usuarios = await _context.Usuarios
                 .AsNoTracking()
                 .OrderBy(u => u.Nombres)
@@ -88,6 +97,75 @@ namespace Backend.Controllers
 
             return Ok(usuarios);
         }
+
+        // ==========================================
+// CONSULTAR HISTORIAL ADMINISTRATIVO
+// ==========================================
+
+[HttpGet("historial")]
+[ResponseCache(
+    NoStore = true,
+    Location = ResponseCacheLocation.None)]
+public async Task<IActionResult> ObtenerHistorial()
+{
+    if (!await AdministradorAutorizadoAsync())
+    {
+        return Forbid();
+    }
+
+    var historial = await (
+        from auditoria in _context.AuditoriaUsuarios.AsNoTracking()
+
+        join actor in _context.Usuarios
+            on auditoria.UsuarioActorId equals actor.UsuarioId
+
+        join objetivo in _context.Usuarios
+            on auditoria.UsuarioObjetivoId equals objetivo.UsuarioId
+
+        orderby auditoria.FechaUtc descending,
+                auditoria.AuditoriaId descending
+
+        select new
+        {
+            auditoria.AuditoriaId,
+
+            NominaActor = actor.NominaId,
+
+            NombreActor = (
+                actor.Nombres + " " +
+                actor.ApellidoPaterno + " " +
+                (actor.ApellidoMaterno ?? "")
+            ).Trim(),
+
+            NominaObjetivo = objetivo.NominaId,
+
+            NombreObjetivo = (
+                objetivo.Nombres + " " +
+                objetivo.ApellidoPaterno + " " +
+                (objetivo.ApellidoMaterno ?? "")
+            ).Trim(),
+
+            auditoria.Accion,
+            auditoria.FechaUtc,
+            auditoria.Detalle
+        }
+    )
+    .Take(100)
+    .ToListAsync();
+
+    return Ok(historial.Select(m => new
+    {
+        m.AuditoriaId,
+        m.NominaActor,
+        m.NombreActor,
+        m.NominaObjetivo,
+        m.NombreObjetivo,
+        m.Accion,
+        FechaUtc = DateTime.SpecifyKind(
+            m.FechaUtc, DateTimeKind.Utc),
+        m.Detalle
+    }));
+}
 
         // ==========================================
         // BUSCAR EMPLEADO POR NÓMINA
@@ -181,14 +259,25 @@ namespace Backend.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> RegistrarUsuario(
-            [FromBody] RegistrarUsuarioRequest model)
-        {
-            // Validar permisos
-            if (!await AdministradorAutorizadoAsync())
-            {
-                return Forbid();
-            }
+public async Task<IActionResult> RegistrarUsuario(
+    [FromBody] RegistrarUsuarioRequest model)
+{
+    // Validar permisos
+    if (!await AdministradorAutorizadoAsync())
+    {
+        return Forbid();
+    }
+
+    // Identificar al administrador que realiza el registro
+    var identificadorActor = User.FindFirstValue(
+        ClaimTypes.NameIdentifier);
+
+    if (!int.TryParse(identificadorActor, out int administradorId))
+    {
+        return Unauthorized();
+    }
+
+    // Validar datos obligatorios
 
             // Validar datos obligatorios
             if (model.NominaId <= 0 ||
@@ -305,11 +394,36 @@ if (string.IsNullOrWhiteSpace(model.PasswordTemporal) ||
                 model.PasswordTemporal);
 
             // Guardar únicamente en la tabla usuarios
-            try
-            {
-                _context.Usuarios.Add(usuario);
-                await _context.SaveChangesAsync();
-            }
+try
+{
+    await using var transaccion =
+        await _context.Database.BeginTransactionAsync();
+
+    // Registrar el nuevo usuario
+    _context.Usuarios.Add(usuario);
+
+    await _context.SaveChangesAsync();
+
+    // Registrar el movimiento de auditoría
+    var auditoria = new AuditoriaUsuario
+    {
+        UsuarioActorId = administradorId,
+
+        UsuarioObjetivoId = usuario.UsuarioId,
+
+        Accion = "CREACION",
+
+        Detalle = $"Cuenta registrada. Rol asignado: {usuario.RolId}. " +
+                  $"Estado: {(usuario.Activo ? "Activo" : "Inactivo")}."
+    };
+
+    _context.AuditoriaUsuarios.Add(auditoria);
+
+    await _context.SaveChangesAsync();
+
+    // Confirmar ambas operaciones
+    await transaccion.CommitAsync();
+}
             catch (DbUpdateException ex)
                 when (ex.InnerException is SqlException sql &&
                       (sql.Number == 2601 || sql.Number == 2627))

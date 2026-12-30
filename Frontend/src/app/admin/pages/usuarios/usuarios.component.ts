@@ -12,7 +12,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   UsuariosService,
   EmpleadoAdmin,
-  RegistrarUsuarioRequest
+  RegistrarUsuarioRequest,
+  AuditoriaUsuarioRes
 } from '../../services/usuarios.service';
 
 interface UsuarioVista {
@@ -45,6 +46,13 @@ export class UsuariosComponent implements OnInit {
   errorCarga = '';
   errorRegistro = '';
   mensajeRegistro = '';
+
+  // Historial administrativo
+  mostrarHistorial = false;
+  cargandoHistorial = false;
+  errorHistorial = '';
+
+historial: AuditoriaUsuarioRes[] = [];
 
   // Filtros
   busqueda = '';
@@ -558,5 +566,71 @@ const rolId = datos.rol === 'Administrador'
       });
 
   }
+
+  // =====================================
+// HISTORIAL ADMINISTRATIVO
+// =====================================
+
+public abrirHistorial(): void {
+
+  this.mostrarHistorial = true;
+
+  this.cargarHistorial();
+
+}
+
+public cargarHistorial(): void {
+
+  if (this.cargandoHistorial) return;
+
+  this.cargandoHistorial = true;
+  this.errorHistorial = '';
+  this.historial = [];
+
+  this.usuariosService.obtenerHistorial()
+    .pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => {
+        this.cargandoHistorial = false;
+      })
+    )
+    .subscribe({
+
+      next: (res) => {
+
+        this.historial = res;
+
+      },
+
+      error: (err) => {
+
+        if (err.status === 401) {
+
+          this.errorHistorial =
+            'No existe una sesión válida.';
+
+        } else if (err.status === 403) {
+
+          this.errorHistorial =
+            'No tienes permisos para consultar el historial.';
+
+        } else {
+
+          this.errorHistorial =
+            'No fue posible consultar el historial.';
+
+        }
+
+      }
+
+    });
+
+}
+
+public cerrarHistorial(): void {
+
+  this.mostrarHistorial = false;
+
+}
 
 }

@@ -430,3 +430,62 @@ tbody tr:hover {
     align-items: stretch;
   }
 }
+
+/* Historial administrativo */
+
+.admin-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.historial-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.historial-toolbar p {
+  color: #667085;
+  font-size: 14px;
+  margin: 0;
+}
+
+.historial-nomina {
+  display: block;
+  color: #667085;
+  font-size: 12px;
+  margin-top: 5px;
+}
+
+.historial-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.historial-table td {
+  vertical-align: top;
+  font-size: 13px;
+}
+
+.history-badge {
+  display: inline-block;
+  background-color: #e6f3ed;
+  color: #056344;
+  border-radius: 15px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+
+  .historial-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+}

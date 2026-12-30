@@ -17,6 +17,7 @@ public partial class DBC_usuarios : DbContext
     }
 
     public virtual DbSet<Usuario> Usuarios { get; set; }
+    public virtual DbSet<AuditoriaUsuario> AuditoriaUsuarios { get; set; }
 
     //protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     //    #warning To protect potentially sensitive information in your connection string, you should move it out of source code. You can avoid scaffolding the connection string by using the Name= syntax to read it from configuration - see https://go.microsoft.com/fwlink/?linkid=2131148. For more guidance on storing connection strings, see https://go.microsoft.com/fwlink/?LinkId=723263.
@@ -65,6 +66,53 @@ public partial class DBC_usuarios : DbContext
             entity.Property(e => e.RequiereCambioPassword)
                 .HasColumnName("requiere_cambio_password");
         });
+
+        modelBuilder.Entity<AuditoriaUsuario>(entity =>
+{
+    entity.ToTable("auditoria_usuarios", "dbo");
+
+    entity.HasKey(e => e.AuditoriaId)
+        .HasName("PK_auditoria_usuarios");
+
+    entity.Property(e => e.AuditoriaId)
+        .HasColumnName("auditoria_id")
+        .ValueGeneratedOnAdd();
+
+    entity.Property(e => e.UsuarioActorId)
+        .HasColumnName("usuario_actor_id");
+
+    entity.Property(e => e.UsuarioObjetivoId)
+        .HasColumnName("usuario_objetivo_id");
+
+    entity.Property(e => e.Accion)
+        .IsRequired()
+        .HasMaxLength(30)
+        .IsUnicode(false)
+        .HasColumnName("accion");
+
+    entity.Property(e => e.FechaUtc)
+        .HasColumnType("datetime2(3)")
+        .HasDefaultValueSql("SYSUTCDATETIME()")
+        .HasColumnName("fecha_utc");
+
+    entity.Property(e => e.Detalle)
+        .HasMaxLength(500)
+        .HasColumnName("detalle");
+
+    // Relación con el usuario que realiza la acción
+    entity.HasOne<Usuario>()
+        .WithMany()
+        .HasForeignKey(e => e.UsuarioActorId)
+        .OnDelete(DeleteBehavior.NoAction)
+        .HasConstraintName("FK_auditoria_actor");
+
+    // Relación con el usuario afectado
+    entity.HasOne<Usuario>()
+        .WithMany()
+        .HasForeignKey(e => e.UsuarioObjetivoId)
+        .OnDelete(DeleteBehavior.NoAction)
+        .HasConstraintName("FK_auditoria_objetivo");
+});
 
         OnModelCreatingPartial(modelBuilder);
     }

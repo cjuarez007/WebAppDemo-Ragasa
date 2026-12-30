@@ -45,6 +45,18 @@ export interface RegistroUsuarioRes {
   RolId: number;
 }
 
+// Información del historial administrativo
+export interface AuditoriaUsuarioRes {
+  AuditoriaId: number;
+  NominaActor: number;
+  NombreActor: string;
+  NominaObjetivo: number;
+  NombreObjetivo: string;
+  Accion: string;
+  FechaUtc: string;
+  Detalle: string | null;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -100,5 +112,15 @@ export class UsuariosService {
     );
 
   }
+
+  // Consultar historial administrativo
+public obtenerHistorial(): Observable<AuditoriaUsuarioRes[]> {
+
+  return this.http.get<AuditoriaUsuarioRes[]>(
+    `${this.api}/historial`,
+    { withCredentials: true }
+  );
+
+}
 
 }
