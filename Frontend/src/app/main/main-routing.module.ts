@@ -14,6 +14,12 @@ const routes: Routes = [
       { path: 'Panel-Carga', component: PanelCargaComponent },
 
       { path: 'Panel-Incrementos', component: PanelIncrementosComponent },
+      {
+  path: 'perfil',
+  loadComponent: () =>
+    import('./pages/perfil/perfil.component')
+      .then(m => m.PerfilComponent)
+},
 
 {
   path: 'admin-preview',
